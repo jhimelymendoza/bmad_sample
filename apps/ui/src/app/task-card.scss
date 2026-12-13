@@ -1,0 +1,16 @@
+:host {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--task-card-gap);
+  padding: var(--task-card-padding);
+  background: var(--task-card-background);
+  border-radius: var(--task-card-radius);
+  box-shadow: var(--task-card-edge);
+}
+
+// El title ocupa las líneas que necesite; no se corta.
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

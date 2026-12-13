@@ -10,6 +10,7 @@ import { App } from './app';
 const EMPTY_PENDING = 'No hay tareas todavía';
 const EMPTY_COMPLETED = 'Lo que completes aparece acá';
 const LOAD_ERROR = 'No se pudo cargar la lista.';
+const CREATE_ERROR = 'No se pudo agregar la tarea. Probá de nuevo.';
 
 describe('App', () => {
   let fixture: ComponentFixture<App>;
@@ -184,7 +185,7 @@ describe('App', () => {
     const position = (title as HTMLElement).compareDocumentPosition(board);
     expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    expect(page.querySelector('input, form')).toBeNull();
+    expect(page.querySelector('form, input[type="password"]')).toBeNull();
 
     await respond([]);
   });
@@ -216,5 +217,497 @@ describe('App', () => {
     expect(counter('Completadas')).toBe('');
 
     await respond([]);
+  });
+
+  // ---- Story 2: capturar tareas y verlas en el tablero ----
+
+  const titleInput = () => {
+    const found = column('Pendientes').querySelector('input');
+    if (!found) throw new Error('No existe el title field');
+    return found;
+  };
+  const charCounter = () => {
+    const found = page.querySelector('app-title-field .counter');
+    if (!found) throw new Error('No existe el character counter');
+    return found;
+  };
+  const cardTitles = (name: string, root: HTMLElement = page) => {
+    const found = Array.from(root.querySelectorAll('app-column')).find(
+      (c) => c.querySelector('.column-name')?.textContent?.trim() === name,
+    );
+    return Array.from(found?.querySelectorAll('app-task-card') ?? []).map(
+      (card) => card.textContent?.trim(),
+    );
+  };
+  const banner = () => page.querySelector('app-error-banner');
+  const closeButton = () =>
+    page.querySelector<HTMLButtonElement>('button[aria-label="Cerrar"]');
+
+  /** Deja correr las promesas del TaskStore y espera el render. */
+  async function settle(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+  }
+
+  async function type(text: string): Promise<void> {
+    const input = titleInput();
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  }
+
+  async function pressEnter(): Promise<void> {
+    titleInput().dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    );
+    await settle();
+  }
+
+  const postRequest = () =>
+    http.expectOne({ method: 'POST', url: '/api/tasks' });
+
+  async function confirmCreation(created: TaskDto): Promise<void> {
+    postRequest().flush(created, { status: 201, statusText: 'Created' });
+    await settle();
+  }
+
+  async function failCreation(status: number): Promise<void> {
+    postRequest().flush(
+      { message: 'boom del backend' },
+      { status, statusText: 'Error' },
+    );
+    await settle();
+  }
+
+  const three = [
+    task({ id: 'b', title: 'Segunda', createdAt: '2026-12-02T10:00:00.000Z' }),
+    task({ id: 'c', title: 'Tercera', createdAt: '2026-12-03T10:00:00.000Z' }),
+    task({ id: 'a', title: 'Primera', createdAt: '2026-12-01T10:00:00.000Z' }),
+  ];
+
+  it('AC-2.1: al abrir la página muestra una task card por cada Task guardada, con su title, y el contador en 3', async () => {
+    await respond(three);
+
+    expect(cardTitles('Pendientes')).toHaveLength(3);
+    expect(cardTitles('Pendientes')).toEqual(
+      expect.arrayContaining(['Primera', 'Segunda', 'Tercera']),
+    );
+    expect(counter('Pendientes')).toBe('3');
+    expect(cardTitles('Completadas')).toEqual([]);
+  });
+
+  it('AC-2.1: la task card muestra solo el title, sin checkbox ni delete button', async () => {
+    await respond([task({ title: 'Comprar leche' })]);
+
+    const card = column('Pendientes').querySelector('app-task-card');
+    expect(card?.textContent?.trim()).toBe('Comprar leche');
+    expect(card?.querySelector('input, button')).toBeNull();
+  });
+
+  it('AC-2.2: "Pendientes" ordena las task cards por createdAt, de la más nueva a la más vieja', async () => {
+    await respond(three);
+
+    expect(cardTitles('Pendientes')).toEqual(['Tercera', 'Segunda', 'Primera']);
+  });
+
+  it('AC-2.3: tras recargar la página muestra las mismas Task en el mismo orden', async () => {
+    await respond([]);
+    await type('Comprar leche');
+    await pressEnter();
+    const first = task({
+      id: 'n1',
+      title: 'Comprar leche',
+      createdAt: '2026-12-05T10:00:00.000Z',
+    });
+    await confirmCreation(first);
+    await type('Comprar pan');
+    await pressEnter();
+    const second = task({
+      id: 'n2',
+      title: 'Comprar pan',
+      createdAt: '2026-12-05T11:00:00.000Z',
+    });
+    await confirmCreation(second);
+    const beforeReload = cardTitles('Pendientes');
+
+    // Recarga: una página nueva, con un TaskStore nuevo, que solo conoce lo
+    // que devuelve el nuevo GET /api/tasks.
+    fixture.destroy();
+    http.verify();
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [App],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(App);
+    page = fixture.nativeElement;
+    await fixture.whenStable();
+    expect(cardTitles('Pendientes')).toEqual([]);
+    await respond([first, second]);
+
+    expect(beforeReload).toEqual(['Comprar pan', 'Comprar leche']);
+    expect(cardTitles('Pendientes')).toEqual(beforeReload);
+  });
+
+  it('AC-2.4: una creación que termina bien no vuelve a pedir GET /api/tasks', async () => {
+    await respond([]);
+    await type('Comprar leche');
+    await pressEnter();
+    await confirmCreation(task({ id: 'n1' }));
+
+    http.expectNone({ method: 'GET', url: '/api/tasks' });
+    expect(cardTitles('Pendientes')).toEqual(['Comprar leche']);
+  });
+
+  it('AC-2.5: al abrir la página el foco está en el title field, ya durante la carga', async () => {
+    expect(document.activeElement).toBe(titleInput());
+
+    await respond([]);
+    expect(document.activeElement).toBe(titleInput());
+  });
+
+  it('AC-2.5: tras "Reintentar" el title field vuelve a aparecer con el foco', async () => {
+    await failWithStatus(500);
+    expect(page.querySelector('app-title-field')).toBeNull();
+
+    retryButton()?.click();
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(titleInput());
+    await respond([]);
+  });
+
+  it('AC-2.6: Enter envía el title sin espacios al inicio ni al final', async () => {
+    await respond([]);
+    await type('  Comprar leche  ');
+    await pressEnter();
+
+    const request = postRequest();
+    expect(request.request.body).toEqual({ title: 'Comprar leche' });
+    request.flush(task({ id: 'n1' }), { status: 201, statusText: 'Created' });
+    await settle();
+  });
+
+  it('AC-2.7: Enter con un title de 1 a 200 caracteres envía un solo POST /api/tasks', async () => {
+    await respond([]);
+
+    for (const title of ['5', 'a'.repeat(200)]) {
+      await type(title);
+      await pressEnter();
+
+      const request = postRequest();
+      expect(request.request.body).toEqual({ title });
+      request.flush(task({ id: `id-${title.length}`, title }), {
+        status: 201,
+        statusText: 'Created',
+      });
+      await settle();
+    }
+  });
+
+  it('AC-2.9: cuando el backend confirma, la Task nueva es la primera tarjeta de "Pendientes"', async () => {
+    await respond([
+      task({
+        id: 'old',
+        title: 'Vieja',
+        createdAt: '2026-12-01T10:00:00.000Z',
+      }),
+    ]);
+    await type('  Comprar leche  ');
+    await pressEnter();
+    await confirmCreation(
+      task({
+        id: 'new',
+        title: 'Comprar leche',
+        createdAt: '2026-12-13T10:00:00.000Z',
+      }),
+    );
+
+    expect(cardTitles('Pendientes')).toEqual(['Comprar leche', 'Vieja']);
+    expect(counter('Pendientes')).toBe('2');
+  });
+
+  it('AC-2.9: al crear la primera Task desaparece "No hay tareas todavía"', async () => {
+    await respond([]);
+    await type('Comprar leche');
+    await pressEnter();
+    await confirmCreation(task({ id: 'n1' }));
+
+    expect(emptySlot('Pendientes')).toBeUndefined();
+    expect(emptySlot('Completadas')).toBe(EMPTY_COMPLETED);
+  });
+
+  it('AC-2.10: cuando el backend confirma, el title field queda vacío y con foco', async () => {
+    await respond([]);
+    await type('  Comprar leche  ');
+    await pressEnter();
+    await confirmCreation(task({ id: 'n1' }));
+
+    expect(titleInput().value).toBe('');
+    expect(charCounter().textContent?.trim()).toBe('0/200');
+    expect(document.activeElement).toBe(titleInput());
+  });
+
+  it.each([
+    ['vacío', ''],
+    ['de solo espacios', '   '],
+  ])(
+    'AC-2.11: Enter con el campo %s no envía ningún request, no muestra banner y deja el tablero igual',
+    async (_case, text) => {
+      await respond([task({ id: 'old', title: 'Vieja' })]);
+      await type(text);
+      await pressEnter();
+
+      http.expectNone({ method: 'POST', url: '/api/tasks' });
+      expect(banner()).toBeNull();
+      expect(cardTitles('Pendientes')).toEqual(['Vieja']);
+      expect(titleInput().value).toBe(text);
+    },
+  );
+
+  it('AC-2.12: el title field tiene maxlength 200 y con 200 caracteres muestra "200/200"', async () => {
+    await respond([]);
+
+    expect(titleInput().getAttribute('maxlength')).toBe('200');
+    expect(titleInput().maxLength).toBe(200);
+
+    await type('a'.repeat(200));
+    expect(charCounter().textContent?.trim()).toBe('200/200');
+  });
+
+  it('AC-2.13: el character counter arranca en "0/200" y cuenta los caracteres escritos', async () => {
+    expect(charCounter().textContent?.trim()).toBe('0/200');
+
+    await respond([]);
+    await type('Comprar leche');
+
+    expect(charCounter().textContent?.trim()).toBe('13/200');
+  });
+
+  it('AC-2.14: el character counter pasa al color danger desde 180 caracteres', async () => {
+    await respond([]);
+
+    for (const length of [0, 13, 179]) {
+      await type('a'.repeat(length));
+      expect(charCounter().classList.contains('near-limit')).toBe(false);
+    }
+    for (const length of [180, 200]) {
+      await type('a'.repeat(length));
+      expect(charCounter().textContent?.trim()).toBe(`${length}/200`);
+      expect(charCounter().classList.contains('near-limit')).toBe(true);
+    }
+  });
+
+  it('AC-2.15: dos creaciones con el mismo title muestran dos task cards', async () => {
+    await respond([]);
+    await type('Comprar leche');
+    await pressEnter();
+    await confirmCreation(
+      task({ id: 'n1', createdAt: '2026-12-05T10:00:00.000Z' }),
+    );
+    await type('Comprar leche');
+    await pressEnter();
+    await confirmCreation(
+      task({ id: 'n2', createdAt: '2026-12-05T11:00:00.000Z' }),
+    );
+
+    expect(cardTitles('Pendientes')).toEqual([
+      'Comprar leche',
+      'Comprar leche',
+    ]);
+    expect(counter('Pendientes')).toBe('2');
+  });
+
+  it.each([400, 500])(
+    'AC-2.18: si POST /api/tasks responde %i muestra "No se pudo agregar la tarea. Probá de nuevo." y no el body del error',
+    async (status) => {
+      await respond([]);
+      await type('Comprar leche');
+      await pressEnter();
+      await failCreation(status);
+
+      expect(banner()?.querySelector('.message')?.textContent?.trim()).toBe(
+        CREATE_ERROR,
+      );
+      expect(page.textContent).not.toContain('boom del backend');
+    },
+  );
+
+  it('AC-2.18: si POST /api/tasks falla por error de red muestra el action error banner', async () => {
+    await respond([]);
+    await type('Comprar leche');
+    await pressEnter();
+    postRequest().error(new ProgressEvent('error'));
+    await settle();
+
+    expect(banner()?.textContent).toContain(CREATE_ERROR);
+  });
+
+  it('AC-2.18: el action error banner aparece entre el título y el tablero', async () => {
+    await respond([]);
+    await type('Comprar leche');
+    await pressEnter();
+    await failCreation(500);
+
+    const title = page.querySelector('h1') as HTMLElement;
+    const board = page.querySelector('.board') as HTMLElement;
+    const shown = banner() as HTMLElement;
+    expect(
+      title.compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      shown.compareDocumentPosition(board) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('AC-2.19: si la creación falla el tablero queda igual', async () => {
+    await respond([task({ id: 'old', title: 'Vieja' })]);
+    await type('Comprar leche');
+    await pressEnter();
+    await failCreation(500);
+
+    expect(cardTitles('Pendientes')).toEqual(['Vieja']);
+    expect(counter('Pendientes')).toBe('1');
+    expect(counter('Completadas')).toBe('0');
+    expect(emptySlot('Completadas')).toBe(EMPTY_COMPLETED);
+  });
+
+  it('AC-2.20: si la creación falla el title escrito sigue en el campo, con foco, y otro Enter reintenta', async () => {
+    await respond([]);
+    await type('Comprar leche');
+    await pressEnter();
+    await failCreation(500);
+
+    expect(titleInput().value).toBe('Comprar leche');
+    expect(charCounter().textContent?.trim()).toBe('13/200');
+    expect(document.activeElement).toBe(titleInput());
+
+    await pressEnter();
+    expect(postRequest().request.body).toEqual({ title: 'Comprar leche' });
+  });
+
+  it('AC-2.21: un click en "×" oculta el action error banner', async () => {
+    await respond([]);
+    await type('Comprar leche');
+    await pressEnter();
+    await failCreation(500);
+    expect(banner()).toBeTruthy();
+
+    // El click con el mouse no le saca el foco al title field.
+    const mousedown = new MouseEvent('mousedown', {
+      bubbles: true,
+      cancelable: true,
+    });
+    closeButton()?.dispatchEvent(mousedown);
+    expect(mousedown.defaultPrevented).toBe(true);
+
+    closeButton()?.click();
+    await fixture.whenStable();
+
+    expect(banner()).toBeNull();
+    expect(titleInput().value).toBe('Comprar leche');
+    expect(document.activeElement).toBe(titleInput());
+  });
+
+  it('AC-2.22: una creación que termina bien oculta el action error banner', async () => {
+    await respond([]);
+    await type('Comprar leche');
+    await pressEnter();
+    await failCreation(500);
+    expect(banner()).toBeTruthy();
+
+    await pressEnter();
+    await confirmCreation(task({ id: 'n1' }));
+
+    expect(banner()).toBeNull();
+    expect(cardTitles('Pendientes')).toEqual(['Comprar leche']);
+  });
+
+  it('AC-2.23: durante la carga inicial Enter no envía ningún request y el texto sigue en el campo', async () => {
+    await type('Comprar leche');
+    await pressEnter();
+
+    http.expectNone({ method: 'POST', url: '/api/tasks' });
+    expect(titleInput().value).toBe('Comprar leche');
+    expect(banner()).toBeNull();
+
+    await respond([]);
+    expect(cardTitles('Pendientes')).toEqual([]);
+  });
+
+  it('AC-2.24: con un POST /api/tasks sin responder, un segundo Enter no envía otro request ni agrega una tarjeta', async () => {
+    await respond([]);
+    await type('Comprar leche');
+    await pressEnter();
+    await pressEnter();
+
+    const request = postRequest(); // falla si hay más de un POST
+    expect(cardTitles('Pendientes')).toEqual([]);
+    expect(titleInput().value).toBe('Comprar leche');
+
+    request.flush(task({ id: 'n1' }), { status: 201, statusText: 'Created' });
+    await settle();
+    expect(cardTitles('Pendientes')).toEqual(['Comprar leche']);
+  });
+
+  it('AC-2.24: lo escrito mientras el POST /api/tasks espera respuesta no se borra al confirmar', async () => {
+    await respond([]);
+    await type('Comprar leche');
+    await pressEnter();
+    await type('Comprar leche y pan');
+    await confirmCreation(task({ id: 'n1' }));
+
+    expect(cardTitles('Pendientes')).toEqual(['Comprar leche']);
+    expect(titleInput().value).toBe('Comprar leche y pan');
+  });
+
+  it('AC-2.25: el title field muestra el placeholder "¿Qué hay que hacer?" y es el primer elemento de "Pendientes"', async () => {
+    expect(titleInput().placeholder).toBe('¿Qué hay que hacer?');
+    const firstWhileLoading =
+      column('Pendientes').querySelector('.column-body')?.firstElementChild;
+    expect(firstWhileLoading?.tagName.toLowerCase()).toBe('app-title-field');
+
+    await respond([task({})]);
+
+    const first =
+      column('Pendientes').querySelector('.column-body')?.firstElementChild;
+    expect(first?.tagName.toLowerCase()).toBe('app-title-field');
+    expect(column('Completadas').querySelector('input')).toBeNull();
+  });
+
+  it('AC-2.26: muestra "Enter para agregar" debajo del title field y no hay botón "Agregar"', async () => {
+    await respond([]);
+
+    const help = page.querySelector('app-title-field .help') as HTMLElement;
+    expect(help.textContent?.trim()).toBe('Enter para agregar');
+    expect(
+      titleInput().compareDocumentPosition(help) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(page.querySelectorAll('button').length).toBe(0);
+    expect(page.textContent).not.toContain('Agregar');
+  });
+
+  it('AC-2.27: el action error banner lleva role="alert"', async () => {
+    await respond([]);
+    await type('Comprar leche');
+    await pressEnter();
+    await failCreation(400);
+
+    expect(banner()?.getAttribute('role')).toBe('alert');
+  });
+
+  it('AC-2.29: el botón "×" del action error banner tiene el nombre accesible "Cerrar"', async () => {
+    await respond([]);
+    await type('Comprar leche');
+    await pressEnter();
+    await failCreation(500);
+
+    const close = closeButton();
+    expect(close).toBeTruthy();
+    expect(close?.textContent?.trim()).toBe('×');
+    expect(close?.getAttribute('aria-label')).toBe('Cerrar');
+    expect(banner()?.contains(close)).toBe(true);
   });
 });

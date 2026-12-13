@@ -1,7 +1,9 @@
 <main class="page">
   <h1 class="page-title">Tareas</h1>
 
-  @if (store.status() === 'loadError') {
+  @if (store.actionError(); as message) {
+  <app-error-banner [message]="message" (dismiss)="store.dismissError()" />
+  } @if (store.status() === 'loadError') {
   <app-load-error-panel (retry)="store.retry()" />
   } @else { @let loading = store.status() === 'loading';
   <div class="board">
@@ -9,11 +11,14 @@
       name="Pendientes"
       [count]="loading ? null : store.pending().length"
     >
+      <app-title-field />
       @if (loading) {
       <app-skeleton-card />
       <app-skeleton-card />
       } @else if (store.tasks().length === 0) {
       <app-empty-slot text="No hay tareas todavía" />
+      } @for (task of store.pending(); track task.id) {
+      <app-task-card [task]="task" />
       }
     </app-column>
 

@@ -5,7 +5,7 @@ import {
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import type { TaskDto } from 'task-contract';
-import { TaskStore } from './task-store';
+import { CREATE_ERROR, TaskStore } from './task-store';
 
 describe('TaskStore', () => {
   let store: TaskStore;
@@ -132,5 +132,166 @@ describe('TaskStore', () => {
     request().error(new ProgressEvent('error'));
 
     expect(store.status()).toBe('loadError');
+  });
+
+  // ---- Story 2: crear ----
+
+  const post = () => http.expectOne({ method: 'POST', url: '/api/tasks' });
+
+  function ready(tasks: TaskDto[] = []): void {
+    store.load();
+    request().flush(tasks);
+  }
+
+  it('AC-2.6, AC-2.7: create() envía POST /api/tasks con el title con trim', async () => {
+    ready();
+
+    const result = store.create('  Comprar leche  ');
+
+    const sent = post();
+    expect(sent.request.body).toEqual({ title: 'Comprar leche' });
+    expect(store.creating()).toBe(true);
+    sent.flush(task({ id: 'n1' }), { status: 201, statusText: 'Created' });
+    await expect(result).resolves.toBe(true);
+    expect(store.creating()).toBe(false);
+  });
+
+  it('AC-2.9, AC-2.4: con 201 suma el TaskDto de la respuesta al inicio de pending, sin otro GET /api/tasks', async () => {
+    ready([task({ id: 'old', createdAt: '2026-12-01T10:00:00.000Z' })]);
+
+    const result = store.create('Comprar pan');
+    expect(store.pending().map((t) => t.id)).toEqual(['old']); // sin actualización optimista
+    post().flush(
+      task({
+        id: 'new',
+        title: 'Comprar pan',
+        createdAt: '2026-12-13T10:00:00.000Z',
+      }),
+      { status: 201, statusText: 'Created' },
+    );
+    await result;
+
+    expect(store.pending().map((t) => t.id)).toEqual(['new', 'old']);
+    http.expectNone({ method: 'GET', url: '/api/tasks' });
+  });
+
+  it.each([
+    ['vacío', ''],
+    ['de solo espacios', '   '],
+  ])(
+    'AC-2.11: create() con un title %s no llama a HTTP ni toca actionError',
+    async (_case, title) => {
+      ready();
+
+      await expect(store.create(title)).resolves.toBe(false);
+
+      http.expectNone({ method: 'POST', url: '/api/tasks' });
+      expect(store.actionError()).toBeNull();
+      expect(store.creating()).toBe(false);
+      expect(store.tasks()).toEqual([]);
+    },
+  );
+
+  it('AC-2.11: create() con un title vacío no borra el mensaje de una falla anterior', async () => {
+    ready();
+    const failed = store.create('Comprar leche');
+    post().flush(null, { status: 500, statusText: 'Error' });
+    await failed;
+
+    await store.create('   ');
+
+    expect(store.actionError()).toBe(CREATE_ERROR);
+  });
+
+  it('AC-2.15: dos create() con el mismo title dejan dos Task en la lista', async () => {
+    ready();
+
+    const first = store.create('Comprar leche');
+    post().flush(task({ id: 'n1' }), { status: 201, statusText: 'Created' });
+    await first;
+    const second = store.create('Comprar leche');
+    post().flush(task({ id: 'n2' }), { status: 201, statusText: 'Created' });
+    await second;
+
+    expect(store.pending().map((t) => t.title)).toEqual([
+      'Comprar leche',
+      'Comprar leche',
+    ]);
+  });
+
+  it.each([400, 500])(
+    'AC-2.18, AC-2.19: si POST /api/tasks responde %i setea el mensaje de error y deja la lista igual',
+    async (status) => {
+      const existing = [task({ id: 'old' })];
+      ready(existing);
+
+      const result = store.create('Comprar leche');
+      post().flush({ message: 'boom' }, { status, statusText: 'Error' });
+
+      await expect(result).resolves.toBe(false);
+      expect(store.actionError()).toBe(
+        'No se pudo agregar la tarea. Probá de nuevo.',
+      );
+      expect(store.tasks()).toEqual(existing);
+      expect(store.creating()).toBe(false);
+    },
+  );
+
+  it('AC-2.18, AC-2.19: si POST /api/tasks falla por error de red setea el mensaje de error y deja la lista igual', async () => {
+    ready();
+
+    const result = store.create('Comprar leche');
+    post().error(new ProgressEvent('error'));
+
+    await expect(result).resolves.toBe(false);
+    expect(store.actionError()).toBe(CREATE_ERROR);
+    expect(store.tasks()).toEqual([]);
+  });
+
+  it('AC-2.21: dismissError() borra el mensaje de error', async () => {
+    ready();
+    const result = store.create('Comprar leche');
+    post().flush(null, { status: 500, statusText: 'Error' });
+    await result;
+
+    store.dismissError();
+
+    expect(store.actionError()).toBeNull();
+  });
+
+  it('AC-2.22: una creación que termina bien borra el mensaje de error', async () => {
+    ready();
+    const failed = store.create('Comprar leche');
+    post().flush(null, { status: 500, statusText: 'Error' });
+    await failed;
+
+    const retried = store.create('Comprar leche');
+    post().flush(task({ id: 'n1' }), { status: 201, statusText: 'Created' });
+    await retried;
+
+    expect(store.actionError()).toBeNull();
+  });
+
+  it('AC-2.23: create() durante la carga inicial no llama a HTTP', async () => {
+    store.load();
+
+    await expect(store.create('Comprar leche')).resolves.toBe(false);
+
+    http.expectNone({ method: 'POST', url: '/api/tasks' });
+    expect(store.creating()).toBe(false);
+    request().flush([]);
+  });
+
+  it('AC-2.24: create() con otra creación en curso no envía un segundo POST /api/tasks', async () => {
+    ready();
+
+    const first = store.create('Comprar leche');
+    await expect(store.create('Comprar leche')).resolves.toBe(false);
+
+    const sent = post(); // falla si hay más de un POST
+    expect(store.creating()).toBe(true);
+    sent.flush(task({ id: 'n1' }), { status: 201, statusText: 'Created' });
+    await expect(first).resolves.toBe(true);
+    expect(store.tasks()).toHaveLength(1);
   });
 });

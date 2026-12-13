@@ -1,0 +1,42 @@
+:host {
+  display: block;
+  padding: var(--task-card-padding);
+  background: var(--title-field-background);
+  border: 2px solid transparent;
+  border-radius: var(--title-field-radius);
+  box-shadow: var(--task-card-edge);
+}
+
+:host(:focus-within) {
+  border: var(--title-field-border-focus);
+}
+
+.field {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.field::placeholder {
+  color: var(--title-field-placeholder);
+  opacity: 1;
+}
+
+.meta {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  color: var(--color-muted);
+  font-size: var(--caption-size);
+  font-weight: var(--caption-weight);
+  line-height: var(--caption-line-height);
+}
+
+.counter.near-limit {
+  color: var(--color-danger);
+  font-weight: 700;
+}

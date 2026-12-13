@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import type { TaskDto } from 'task-contract';
+import type { CreateTaskDto, TaskDto } from 'task-contract';
 
 /** Único punto del frontend que llama a HTTP (AD-5). */
 @Injectable({ providedIn: 'root' })
@@ -10,5 +10,10 @@ export class TaskApi {
 
   list(): Observable<TaskDto[]> {
     return this.http.get<TaskDto[]>('/api/tasks');
+  }
+
+  create(title: string): Observable<TaskDto> {
+    const body: CreateTaskDto = { title };
+    return this.http.post<TaskDto>('/api/tasks', body);
   }
 }

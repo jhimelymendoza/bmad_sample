@@ -23,3 +23,11 @@ export function insertTasks(tasks: SeedTask[]): string[] {
   );
   return JSON.parse(out.toString());
 }
+
+/** Cuenta los documents de `tasks` de `todo_app_test`. */
+export function countTasks(): number {
+  const out = execFileSync(process.execPath, [script, 'count'], {
+    stdio: 'pipe',
+  });
+  return Number(out.toString());
+}

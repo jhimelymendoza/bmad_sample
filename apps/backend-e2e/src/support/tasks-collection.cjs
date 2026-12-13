@@ -1,4 +1,4 @@
-// Limpia o carga la collection `tasks` de `todo_app_test`.
+// Limpia, carga o cuenta la collection `tasks` de `todo_app_test`.
 // Corre en un proceso de Node aparte: dentro del sandbox de Jest el driver de
 // MongoDB no logra conectar ("Missing required sub-document 'driver'").
 // AD-8: la URI está fija para que ningún entorno apunte a `todo_app`.
@@ -26,6 +26,8 @@ async function main() {
       process.stdout.write(
         JSON.stringify(Object.values(insertedIds).map((id) => id.toString())),
       );
+    } else if (command === 'count') {
+      process.stdout.write(String(await tasks.countDocuments({})));
     } else {
       throw new Error(`Comando desconocido: ${command}`);
     }

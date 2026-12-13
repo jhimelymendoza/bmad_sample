@@ -1,0 +1,21 @@
+:host {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  padding: 10px 12px;
+  background: var(--error-banner-background);
+  border-left: var(--error-banner-accent-edge);
+  border-radius: var(--error-banner-radius);
+  color: var(--error-banner-color);
+  font-weight: 600;
+}
+
+.close {
+  flex: none;
+  padding: 0 var(--space-1);
+  background: none;
+  border: 0;
+  font-size: 18px;
+  line-height: 1;
+}
