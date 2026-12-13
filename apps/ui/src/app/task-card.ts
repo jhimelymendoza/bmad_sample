@@ -37,13 +37,15 @@ import { TaskStore } from './task-store';
         </div>
       </div>
     } @else {
-      <input
-        type="checkbox"
-        class="checkbox"
-        [checked]="task().completed"
-        [attr.aria-label]="checkboxLabel()"
-        (click)="toggle($event)"
-      />
+      <label class="checkbox-zone">
+        <input
+          type="checkbox"
+          class="checkbox"
+          [checked]="task().completed"
+          [attr.aria-label]="checkboxLabel()"
+          (click)="toggle($event)"
+        />
+      </label>
       <span class="title">{{ task().title }}</span>
       <button
         type="button"

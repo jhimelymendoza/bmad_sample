@@ -807,6 +807,47 @@ describe('App', () => {
     http.expectNone({ method: 'GET', url: '/api/tasks' });
   });
 
+  const checkboxZone = (title: string) => {
+    const found = checkbox(title).closest('label');
+    if (!found)
+      throw new Error(`El checkbox de ${title} no tiene zona de click`);
+    return found;
+  };
+
+  it('BUG-05: un click en la zona que rodea al checkbox de una pendiente envía un solo POST /api/tasks/:id/complete y no cambia la marca hasta la respuesta', async () => {
+    await respond(board);
+
+    checkboxZone('Comprar leche').click();
+    await settle();
+
+    const sent = completeRequest('leche'); // falla si hay más de un request
+    expect(checkbox('Comprar leche').checked).toBe(false);
+
+    sent.flush(lecheDone);
+    await settle();
+
+    expect(columnOf('Comprar leche')).toBe('Completadas');
+    expect(checkbox('Comprar leche').checked).toBe(true);
+  });
+
+  it('BUG-05: un click en la zona que rodea al checkbox de una completada envía un solo POST /api/tasks/:id/reopen', async () => {
+    await respond(board);
+
+    checkboxZone('Completada antes').click();
+    await settle();
+
+    reopenRequest('c1'); // falla si hay más de un request
+    expect(checkbox('Completada antes').checked).toBe(true);
+  });
+
+  it('BUG-04: con la zona de click, un click directo en el checkbox sigue enviando un solo request', async () => {
+    await respond(board);
+
+    await clickCheckbox('Comprar leche');
+
+    completeRequest('leche'); // falla si hay más de un request
+  });
+
   it('AC-3.3: cuando el backend confirma, la tarjeta es la primera de "Completadas" y los dos contadores cambian', async () => {
     await respond(board);
 
@@ -1098,7 +1139,9 @@ describe('App', () => {
     expect(box.tagName).toBe('INPUT');
     expect(box.type).toBe('checkbox');
     expect(box.disabled).toBe(false);
-    expect(card('Comprar leche').firstElementChild).toBe(box);
+    // El primer elemento de la tarjeta es la zona de click, que solo tiene al checkbox.
+    expect(card('Comprar leche').firstElementChild).toBe(box.parentElement);
+    expect(box.parentElement?.children.length).toBe(1);
     expect(card('Comprar leche').querySelector('[role="checkbox"]')).toBeNull();
 
     // jsdom no convierte Espacio en click; en el navegador, Espacio sobre un

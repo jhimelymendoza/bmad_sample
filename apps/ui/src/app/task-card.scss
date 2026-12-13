@@ -80,15 +80,28 @@
   color: var(--button-danger-color);
 }
 
+// Zona de click del checkbox: un cuadrado más grande que el círculo, para que
+// la manito no dependa de acertarle al círculo. El margen negativo compensa el
+// padding: la tarjeta mide y se alinea igual que sin la zona.
+.checkbox-zone {
+  --zone-padding: 5px;
+
+  flex: none;
+  display: block;
+  margin: calc(1px - var(--zone-padding)) calc(-1 * var(--zone-padding))
+    calc(-1 * var(--zone-padding));
+  padding: var(--zone-padding);
+  cursor: pointer;
+}
+
 // Checkbox nativo con la piel de DESIGN.md: un círculo.
 .checkbox {
   appearance: none;
-  flex: none;
   display: grid;
   place-content: center;
   width: var(--checkbox-size);
   height: var(--checkbox-size);
-  margin: 1px 0 0;
+  margin: 0;
   padding: 0;
   border: var(--checkbox-border);
   border-radius: var(--checkbox-radius);
