@@ -10,4 +10,6 @@ export interface TaskRepository {
   findById(id: string): Promise<Task | null>;
   /** Persiste el `completedAt` de una `Task` que ya existe. */
   save(task: Task): Promise<void>;
+  /** Borra la `Task`. Devuelve `false` si no había una `Task` con ese `id`. */
+  remove(id: string): Promise<boolean>;
 }

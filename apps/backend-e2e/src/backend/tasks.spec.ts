@@ -315,3 +315,89 @@ describe('POST /api/tasks/:id/complete y POST /api/tasks/:id/reopen', () => {
     },
   );
 });
+
+describe('DELETE /api/tasks/:id', () => {
+  // AD-8: cada test arranca con la collection `tasks` de `todo_app_test` vacía.
+  beforeEach(() => {
+    clearTasks();
+  });
+
+  afterAll(() => {
+    clearTasks();
+  });
+
+  // axios rechaza un 404 salvo con `validateStatus`.
+  const remove = (id: string) =>
+    axios.delete(`/api/tasks/${id}`, { validateStatus: () => true });
+
+  const pendingSeed = {
+    title: 'Comprar leche',
+    createdAt: '2026-12-01T10:00:00.000Z',
+    completedAt: null,
+  };
+  const completedSeed = {
+    title: 'Crear el monorepo Nx',
+    createdAt: '2026-12-01T09:00:00.000Z',
+    completedAt: '2026-12-02T10:00:00.000Z',
+  };
+
+  it('AC-4.8: borrar una Task guardada responde 204 sin body', async () => {
+    const [id] = insertTasks([pendingSeed]);
+
+    const res = await remove(id);
+
+    expect(res.status).toBe(204);
+    expect(res.data).toBe('');
+  });
+
+  it('AC-4.8, AC-4.10: la Task borrada no vuelve en GET /api/tasks ni queda en la collection, y las demás siguen', async () => {
+    const [pendingId, completedId] = insertTasks([pendingSeed, completedSeed]);
+
+    const res = await remove(pendingId);
+
+    expect(res.status).toBe(204);
+    const list = await axios.get('/api/tasks');
+    expect(list.data.map((task: { id: string }) => task.id)).toEqual([
+      completedId,
+    ]);
+    expect(countTasks()).toBe(1);
+  });
+
+  it('AC-4.8, AC-4.10: borra también una Task completada y la collection queda vacía', async () => {
+    const [id] = insertTasks([completedSeed]);
+
+    const res = await remove(id);
+
+    expect(res.status).toBe(204);
+    expect((await axios.get('/api/tasks')).data).toEqual([]);
+    expect(countTasks()).toBe(0);
+  });
+
+  it.each([
+    ['que no existe', '000000000000000000000000'],
+    ['con formato inválido', 'abc'],
+  ])(
+    'AC-4.15: con un id %s (%s) responde 404 y las Task guardadas quedan igual',
+    async (_case, id) => {
+      insertTasks([pendingSeed, completedSeed]);
+      const before = await axios.get('/api/tasks');
+
+      const res = await remove(id);
+
+      expect(res.status).toBe(404);
+      const after = await axios.get('/api/tasks');
+      expect(after.data).toEqual(before.data);
+      expect(countTasks()).toBe(2);
+    },
+  );
+
+  it('AC-4.15: borrar dos veces la misma Task responde 404 la segunda vez', async () => {
+    const [id] = insertTasks([pendingSeed]);
+
+    const first = await remove(id);
+    const second = await remove(id);
+
+    expect(first.status).toBe(204);
+    expect(second.status).toBe(404);
+  });
+});

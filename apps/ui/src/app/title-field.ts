@@ -51,6 +51,11 @@ export class TitleField implements AfterViewInit {
 
   /** Toma el foco cada vez que aparece: al abrir la página y tras "Reintentar". */
   ngAfterViewInit(): void {
+    this.focus();
+  }
+
+  /** Lleva el foco al campo; lo usa `App` al cerrar una delete confirmation. */
+  focus(): void {
     this.field().nativeElement.focus();
   }
 

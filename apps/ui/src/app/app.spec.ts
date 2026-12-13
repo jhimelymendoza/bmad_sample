@@ -13,6 +13,7 @@ const LOAD_ERROR = 'No se pudo cargar la lista.';
 const CREATE_ERROR = 'No se pudo agregar la tarea. Probá de nuevo.';
 const COMPLETE_ERROR = 'No se pudo completar la tarea. Probá de nuevo.';
 const REOPEN_ERROR = 'No se pudo reabrir la tarea. Probá de nuevo.';
+const DELETE_ERROR = 'No se pudo borrar la tarea. Probá de nuevo.';
 const NOTHING_PENDING = 'Nada pendiente';
 
 describe('App', () => {
@@ -299,12 +300,11 @@ describe('App', () => {
     expect(cardTitles('Completadas')).toEqual([]);
   });
 
-  it('AC-2.1: la task card muestra solo el title, sin delete button', async () => {
+  it('AC-2.1: la task card muestra solo el title', async () => {
     await respond([task({ title: 'Comprar leche' })]);
 
     const card = column('Pendientes').querySelector('app-task-card');
     expect(card?.textContent?.trim()).toBe('Comprar leche');
-    expect(card?.querySelector('button')).toBeNull();
   });
 
   it('AC-2.2: "Pendientes" ordena las task cards por createdAt, de la más nueva a la más vieja', async () => {
@@ -1127,5 +1127,535 @@ describe('App', () => {
     expect(checkbox('Comprar leche').getAttribute('aria-label')).toBe(
       'Reabrir: Comprar leche',
     );
+  });
+
+  // ---- Story 4: borrar ----
+
+  const QUESTION =
+    '¿Borrar “Comprar leche”? Es permanente, no se puede deshacer.';
+
+  const deleteButton = (title: string) => {
+    const found = card(title).querySelector<HTMLButtonElement>(
+      'button[aria-label="Borrar tarea"]',
+    );
+    if (!found) throw new Error(`La task card ${title} no tiene delete button`);
+    return found;
+  };
+  const confirmations = () =>
+    Array.from(page.querySelectorAll<HTMLElement>('app-task-card')).filter(
+      (c) => c.querySelector('.confirmation'),
+    );
+  /** La única tarjeta en delete confirmation. */
+  const confirmation = () => {
+    const open = confirmations();
+    if (open.length !== 1) {
+      throw new Error(`Hay ${open.length} tarjetas en delete confirmation`);
+    }
+    return open[0];
+  };
+  const confirmationButton = (text: 'Borrar' | 'Cancelar') => {
+    const found = Array.from(confirmation().querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === text,
+    );
+    if (!found) throw new Error(`No existe el botón ${text}`);
+    return found;
+  };
+  const deleteRequest = (id: string) =>
+    http.expectOne({ method: 'DELETE', url: `/api/tasks/${id}` });
+  const expectNoDelete = () =>
+    http.expectNone((request) => request.method === 'DELETE');
+
+  async function openConfirmation(title: string): Promise<void> {
+    deleteButton(title).click();
+    await settle();
+  }
+
+  async function click(text: 'Borrar' | 'Cancelar'): Promise<void> {
+    confirmationButton(text).click();
+    await settle();
+  }
+
+  async function pressEscape(target: EventTarget = document): Promise<void> {
+    target.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    await settle();
+  }
+
+  async function confirmDeletion(id: string): Promise<void> {
+    deleteRequest(id).flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+  }
+
+  it('AC-4.1, AC-4.2, AC-4.18: cada task card, pendiente o completada, tiene un button "Borrar tarea" a la derecha del title', async () => {
+    await respond(board);
+
+    for (const title of ['Comprar leche', 'Completada antes']) {
+      const button = deleteButton(title);
+      expect(button.tagName).toBe('BUTTON');
+      expect(button.type).toBe('button');
+      expect(button.getAttribute('aria-label')).toBe('Borrar tarea');
+      expect(button.disabled).toBe(false);
+      expect(card(title).lastElementChild).toBe(button);
+      expect(card(title).querySelectorAll('button')).toHaveLength(1);
+    }
+    expect(columnOf('Comprar leche')).toBe('Pendientes');
+    expect(columnOf('Completada antes')).toBe('Completadas');
+    // El "✕" sale del CSS: no se suma al texto de la tarjeta.
+    expect(deleteButton('Comprar leche').textContent?.trim()).toBe('');
+  });
+
+  it('AC-4.2: el delete button se puede enfocar con el teclado, y enfocarlo no abre la confirmación', async () => {
+    await respond(board);
+
+    // jsdom no aplica :hover ni :focus-within; la visibilidad es del CSS.
+    const button = deleteButton('Comprar leche');
+    button.focus();
+    await settle();
+
+    expect(document.activeElement).toBe(button);
+    expect(button.tabIndex).toBe(0);
+    expect(confirmations()).toHaveLength(0);
+  });
+
+  it('AC-4.3, AC-4.4, AC-4.5: un click en el delete button cambia el contenido de la tarjeta por la pregunta, "Borrar" y "Cancelar", sin enviar ningún request', async () => {
+    await respond(board);
+
+    await openConfirmation('Comprar leche');
+
+    const open = confirmation();
+    expect(open.querySelector('.question')?.textContent?.trim()).toBe(QUESTION);
+    expect(
+      Array.from(open.querySelectorAll('button')).map((b) =>
+        b.textContent?.trim(),
+      ),
+    ).toEqual(['Borrar', 'Cancelar']);
+    expect(open.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      `${QUESTION} Borrar Cancelar`,
+    );
+    expect(open.querySelector('input')).toBeNull();
+    expect(open.querySelector('.title')).toBeNull();
+    expect(open.querySelector('button[aria-label="Borrar tarea"]')).toBeNull();
+    expectNoDelete();
+  });
+
+  it('AC-4.3: la tarjeta en confirmación sigue en su columna y posición, y el contador no cambia', async () => {
+    await respond(board);
+
+    await openConfirmation('Comprar leche');
+
+    const cards = Array.from(
+      column('Pendientes').querySelectorAll('app-task-card'),
+    );
+    expect(cards).toHaveLength(3);
+    expect(cards[1]).toBe(confirmation());
+    expect(counter('Pendientes')).toBe('3');
+    expect(counter('Completadas')).toBe('1');
+  });
+
+  it('AC-4.3: una tarjeta completada también abre su confirmación, con su title entre comillas “ ”', async () => {
+    await respond(board);
+
+    await openConfirmation('Completada antes');
+
+    expect(confirmation().querySelector('.question')?.textContent?.trim()).toBe(
+      '¿Borrar “Completada antes”? Es permanente, no se puede deshacer.',
+    );
+    expect(confirmation().closest('app-column')).toBe(column('Completadas'));
+  });
+
+  it('AC-4.4: al abrir la confirmación el foco va a "Cancelar"', async () => {
+    await respond(board);
+
+    await openConfirmation('Comprar leche');
+
+    expect(document.activeElement).toBe(confirmationButton('Cancelar'));
+  });
+
+  it('AC-4.5, AC-4.18: la confirmación vive dentro de la tarjeta, sin ventana modal ni window.confirm, y "Borrar" y "Cancelar" son button reales', async () => {
+    const nativeConfirm = vi.fn(() => true);
+    vi.stubGlobal('confirm', nativeConfirm);
+    try {
+      await respond(board);
+
+      await openConfirmation('Comprar leche');
+
+      expect(
+        document.querySelector('dialog, [role="dialog"], [aria-modal]'),
+      ).toBeNull();
+      expect(
+        page.querySelectorAll('.confirmation, .question, .actions'),
+      ).toHaveLength(3);
+      for (const text of ['Borrar', 'Cancelar'] as const) {
+        const button = confirmationButton(text);
+        expect(button.tagName).toBe('BUTTON');
+        expect(button.type).toBe('button');
+        expect(button.disabled).toBe(false);
+        expect(confirmation().contains(button)).toBe(true);
+      }
+
+      await click('Borrar');
+      await confirmDeletion('leche');
+      expect(nativeConfirm).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('AC-4.6: abrir la confirmación de otra tarjeta cierra la anterior', async () => {
+    await respond(board);
+
+    await openConfirmation('Comprar leche');
+    await openConfirmation('Vieja');
+
+    expect(confirmation().querySelector('.question')?.textContent).toContain(
+      '“Vieja”',
+    );
+    expect(card('Comprar leche').querySelector('.confirmation')).toBeNull();
+    expect(checkbox('Comprar leche')).toBeTruthy();
+    expect(deleteButton('Comprar leche')).toBeTruthy();
+    expect(document.activeElement).toBe(confirmationButton('Cancelar'));
+    expectNoDelete();
+  });
+
+  it('AC-4.6: abrir una confirmación en "Completadas" cierra la de "Pendientes"', async () => {
+    await respond(board);
+
+    await openConfirmation('Comprar leche');
+    await openConfirmation('Completada antes');
+
+    expect(confirmation().closest('app-column')).toBe(column('Completadas'));
+    expect(cardTitles('Pendientes')).toEqual([
+      'Nueva',
+      'Comprar leche',
+      'Vieja',
+    ]);
+  });
+
+  it('AC-4.7, AC-4.9: "Borrar" envía un solo DELETE /api/tasks/:id sin body y no saca la tarjeta hasta la respuesta', async () => {
+    await respond(board);
+    await openConfirmation('Comprar leche');
+
+    await click('Borrar');
+
+    const sent = deleteRequest('leche'); // falla si hay más de un request
+    expect(sent.request.body).toBeNull();
+    expect(confirmation()).toBeTruthy(); // sin actualización optimista
+    expect(counter('Pendientes')).toBe('3');
+
+    sent.flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+
+    expect(cardTitles('Pendientes')).toEqual(['Nueva', 'Vieja']);
+  });
+
+  it('AC-4.9: con el 204 la tarjeta desaparece, el contador de su columna baja en 1 y no se pide GET /api/tasks', async () => {
+    await respond(board);
+    await openConfirmation('Comprar leche');
+    await click('Borrar');
+
+    await confirmDeletion('leche');
+
+    expect(page.textContent).not.toContain('Comprar leche');
+    expect(confirmations()).toHaveLength(0);
+    expect(cardTitles('Pendientes')).toEqual(['Nueva', 'Vieja']);
+    expect(cardTitles('Completadas')).toEqual(['Completada antes']);
+    expect(counter('Pendientes')).toBe('2');
+    expect(counter('Completadas')).toBe('1');
+    expect(banner()).toBeNull();
+    http.expectNone({ method: 'GET', url: '/api/tasks' });
+  });
+
+  it('AC-4.9: borrar una completada baja el contador de "Completadas"', async () => {
+    await respond(board);
+    await openConfirmation('Completada antes');
+    await click('Borrar');
+
+    await confirmDeletion('c1');
+
+    expect(cardTitles('Completadas')).toEqual([]);
+    expect(counter('Completadas')).toBe('0');
+    expect(counter('Pendientes')).toBe('3');
+    expect(emptySlot('Completadas')).toBe(EMPTY_COMPLETED);
+  });
+
+  it('AC-4.9: un borrado que termina bien oculta el action error banner', async () => {
+    await respond(board);
+    await clickCheckbox('Nueva');
+    completeRequest('new').flush(null, { status: 500, statusText: 'Error' });
+    await settle();
+    expect(banner()).toBeTruthy();
+
+    await openConfirmation('Comprar leche');
+    await click('Borrar');
+    await confirmDeletion('leche');
+
+    expect(banner()).toBeNull();
+  });
+
+  it('AC-4.17: tras un borrado exitoso el foco va al title field', async () => {
+    await respond(board);
+    await openConfirmation('Comprar leche');
+    await click('Borrar');
+
+    await confirmDeletion('leche');
+
+    expect(document.activeElement).toBe(titleInput());
+  });
+
+  it('AC-4.11, AC-4.16: "Cancelar" devuelve la tarjeta a su contenido, sin ningún request, y el foco va al title field', async () => {
+    await respond(board);
+    await openConfirmation('Comprar leche');
+
+    await click('Cancelar');
+
+    expect(confirmations()).toHaveLength(0);
+    expect(checkbox('Comprar leche').checked).toBe(false);
+    expect(deleteButton('Comprar leche')).toBeTruthy();
+    expect(cardTitles('Pendientes')).toEqual([
+      'Nueva',
+      'Comprar leche',
+      'Vieja',
+    ]);
+    expect(counter('Pendientes')).toBe('3');
+    expect(banner()).toBeNull();
+    expectNoDelete();
+    expect(document.activeElement).toBe(titleInput());
+  });
+
+  it('AC-4.11, AC-4.16: Escape devuelve la tarjeta a su contenido, sin ningún request, y el foco va al title field', async () => {
+    await respond(board);
+    await openConfirmation('Comprar leche');
+
+    await pressEscape(confirmationButton('Cancelar'));
+
+    expect(confirmations()).toHaveLength(0);
+    expect(cardTitles('Pendientes')).toEqual([
+      'Nueva',
+      'Comprar leche',
+      'Vieja',
+    ]);
+    expectNoDelete();
+    expect(document.activeElement).toBe(titleInput());
+  });
+
+  it('AC-4.11: Escape cancela aunque el foco haya salido de la tarjeta', async () => {
+    await respond(board);
+    await openConfirmation('Comprar leche');
+    checkbox('Vieja').focus();
+
+    await pressEscape();
+
+    expect(confirmations()).toHaveLength(0);
+    expectNoDelete();
+    expect(document.activeElement).toBe(titleInput());
+  });
+
+  it('AC-4.11: sin confirmación abierta Escape no hace nada', async () => {
+    await respond(board);
+    const box = checkbox('Vieja');
+    box.focus();
+
+    await pressEscape();
+
+    expect(document.activeElement).toBe(box);
+    expect(confirmations()).toHaveLength(0);
+    expectNoDelete();
+  });
+
+  it('AC-4.11: tras cancelar, la confirmación se puede volver a abrir y borrar', async () => {
+    await respond(board);
+    await openConfirmation('Comprar leche');
+    await click('Cancelar');
+
+    await openConfirmation('Comprar leche');
+    await click('Borrar');
+    await confirmDeletion('leche');
+
+    expect(cardTitles('Pendientes')).toEqual(['Nueva', 'Vieja']);
+  });
+
+  it('AC-4.12: con el DELETE sin responder, otro click en "Borrar" no envía otro request', async () => {
+    await respond(board);
+    await openConfirmation('Comprar leche');
+
+    await click('Borrar');
+    await click('Borrar');
+
+    const sent = deleteRequest('leche'); // falla si hay más de un request
+    expect(confirmation()).toBeTruthy();
+    expect(confirmationButton('Borrar').disabled).toBe(false);
+
+    sent.flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+    expect(cardTitles('Pendientes')).toEqual(['Nueva', 'Vieja']);
+    expect(counter('Pendientes')).toBe('2');
+  });
+
+  it('AC-4.12, AC-4.19: con el DELETE sin responder, "Cancelar" y Escape no cierran la confirmación ni mueven el foco, y con el 204 la tarjeta desaparece', async () => {
+    await respond(board);
+    await openConfirmation('Comprar leche');
+    await click('Borrar');
+    const borrar = confirmationButton('Borrar');
+    borrar.focus();
+
+    await click('Cancelar');
+    await pressEscape();
+
+    expect(confirmation().querySelector('.question')?.textContent?.trim()).toBe(
+      QUESTION,
+    );
+    expect(document.activeElement).toBe(borrar);
+    expect(counter('Pendientes')).toBe('3');
+
+    await confirmDeletion('leche'); // falla si hay más de un request
+
+    expect(cardTitles('Pendientes')).toEqual(['Nueva', 'Vieja']);
+    expect(confirmations()).toHaveLength(0);
+    expect(document.activeElement).toBe(titleInput());
+  });
+
+  it('AC-4.12: un completar sin responder en otra tarjeta no frena el borrado', async () => {
+    await respond(board);
+    await clickCheckbox('Nueva');
+    await openConfirmation('Comprar leche');
+    await click('Borrar');
+
+    await confirmDeletion('leche');
+    completeRequest('new').flush(
+      done({
+        id: 'new',
+        title: 'Nueva',
+        completedAt: '2026-12-13T10:00:00.000Z',
+      }),
+    );
+    await settle();
+
+    expect(cardTitles('Pendientes')).toEqual(['Vieja']);
+    expect(cardTitles('Completadas')).toEqual(['Nueva', 'Completada antes']);
+  });
+
+  it.each([404, 500])(
+    'AC-4.13, AC-4.14: si DELETE responde %i muestra "No se pudo borrar la tarea. Probá de nuevo.", la tarjeta sigue en su columna y posición con su contenido normal, y el foco va al title field',
+    async (status) => {
+      await respond(board);
+      await openConfirmation('Comprar leche');
+      await click('Borrar');
+
+      deleteRequest('leche').flush(
+        { message: 'boom del backend' },
+        { status, statusText: 'Error' },
+      );
+      await settle();
+
+      expect(banner()?.querySelector('.message')?.textContent?.trim()).toBe(
+        DELETE_ERROR,
+      );
+      expect(page.textContent).not.toContain('boom del backend');
+      expect(confirmations()).toHaveLength(0);
+      expect(cardTitles('Pendientes')).toEqual([
+        'Nueva',
+        'Comprar leche',
+        'Vieja',
+      ]);
+      expect(cardTitles('Completadas')).toEqual(['Completada antes']);
+      expect(checkbox('Comprar leche').checked).toBe(false);
+      expect(deleteButton('Comprar leche')).toBeTruthy();
+      expect(counter('Pendientes')).toBe('3');
+      expect(counter('Completadas')).toBe('1');
+      expect(document.activeElement).toBe(titleInput());
+      http.expectNone({ method: 'GET', url: '/api/tasks' });
+    },
+  );
+
+  it('AC-4.13, AC-4.14: si DELETE falla por error de red muestra el banner de borrar y la tarjeta completada sigue en "Completadas", tachada', async () => {
+    await respond(board);
+    await openConfirmation('Completada antes');
+    await click('Borrar');
+
+    deleteRequest('c1').error(new ProgressEvent('error'));
+    await settle();
+
+    expect(banner()?.textContent).toContain(DELETE_ERROR);
+    expect(confirmations()).toHaveLength(0);
+    expect(columnOf('Completada antes')).toBe('Completadas');
+    expect(struck('Completada antes')).toBe(true);
+    expect(checkbox('Completada antes').checked).toBe(true);
+    expect(counter('Completadas')).toBe('1');
+    expect(document.activeElement).toBe(titleInput());
+  });
+
+  it('AC-4.13: tras una falla de completar y luego una de borrar, el banner muestra solo el texto de borrar', async () => {
+    await respond(board);
+    await clickCheckbox('Nueva');
+    completeRequest('new').flush(null, { status: 500, statusText: 'Error' });
+    await settle();
+    expect(banner()?.textContent).toContain(COMPLETE_ERROR);
+
+    await openConfirmation('Comprar leche');
+    await click('Borrar');
+    deleteRequest('leche').flush(null, { status: 500, statusText: 'Error' });
+    await settle();
+
+    expect(page.querySelectorAll('app-error-banner')).toHaveLength(1);
+    expect(banner()?.querySelector('.message')?.textContent?.trim()).toBe(
+      DELETE_ERROR,
+    );
+  });
+
+  it('AC-4.14: tras una falla, el borrado se puede reintentar y termina bien', async () => {
+    await respond(board);
+    await openConfirmation('Comprar leche');
+    await click('Borrar');
+    deleteRequest('leche').flush(null, { status: 500, statusText: 'Error' });
+    await settle();
+
+    await openConfirmation('Comprar leche');
+    await click('Borrar');
+    await confirmDeletion('leche');
+
+    expect(banner()).toBeNull();
+    expect(cardTitles('Pendientes')).toEqual(['Nueva', 'Vieja']);
+  });
+
+  it('AC-4.6, AC-4.14: si la falla llega con otra confirmación abierta, esa otra sigue abierta', async () => {
+    await respond(board);
+    await openConfirmation('Comprar leche');
+    await click('Borrar');
+    await openConfirmation('Vieja');
+
+    deleteRequest('leche').flush(null, { status: 500, statusText: 'Error' });
+    await settle();
+
+    expect(banner()?.textContent).toContain(DELETE_ERROR);
+    expect(confirmation().querySelector('.question')?.textContent).toContain(
+      '“Vieja”',
+    );
+    expect(checkbox('Comprar leche')).toBeTruthy();
+    expect(document.activeElement).toBe(titleInput());
+  });
+
+  it('AC-1.1: al borrar la única Task aparece "No hay tareas todavía"', async () => {
+    await respond([leche]);
+    await openConfirmation('Comprar leche');
+    await click('Borrar');
+
+    await confirmDeletion('leche');
+
+    expect(emptySlot('Pendientes')).toBe(EMPTY_PENDING);
+    expect(emptySlot('Completadas')).toBe(EMPTY_COMPLETED);
+    expect(counter('Pendientes')).toBe('0');
+  });
+
+  it('AC-3.10: al borrar la única pendiente habiendo una completada aparece "Nada pendiente"', async () => {
+    await respond([leche, board[3]]);
+    await openConfirmation('Comprar leche');
+    await click('Borrar');
+
+    await confirmDeletion('leche');
+
+    expect(emptySlot('Pendientes')).toBe(NOTHING_PENDING);
+    expect(page.textContent).not.toContain(EMPTY_PENDING);
+    expect(cardTitles('Completadas')).toEqual(['Completada antes']);
   });
 });

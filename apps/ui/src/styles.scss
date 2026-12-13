@@ -47,7 +47,15 @@
   --board-max-width: 760px;
 
   // components
+  --delete-button-color: var(--color-muted);
+  --delete-button-color-hover: var(--color-danger);
+  --button-background: var(--color-card);
+  --button-border: 1px solid var(--color-line);
+  --button-radius: var(--rounded-sm);
   --button-padding: 5px 12px;
+  --button-danger-background: var(--color-danger);
+  --button-danger-color: var(--color-on-danger);
+  --button-danger-radius: var(--rounded-sm);
   --skeleton-card-height: 40px;
   --empty-slot-border: 1.5px dashed var(--color-line);
   --task-card-background: var(--color-card);

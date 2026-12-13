@@ -8,6 +8,7 @@ import type { TaskDto } from 'task-contract';
 import {
   COMPLETE_ERROR,
   CREATE_ERROR,
+  DELETE_ERROR,
   REOPEN_ERROR,
   TaskStore,
 } from './task-store';
@@ -491,5 +492,128 @@ describe('TaskStore', () => {
     await completed;
 
     expect(store.actionError()).toBe(COMPLETE_ERROR);
+  });
+
+  // ---- Story 4: borrar ----
+
+  const deleteRequest = (id: string) =>
+    http.expectOne({ method: 'DELETE', url: `/api/tasks/${id}` });
+  const noContent = { status: 204, statusText: 'No Content' };
+
+  it('AC-4.7, AC-4.9: delete() envía un solo DELETE /api/tasks/:id sin body y saca la Task solo con la respuesta, sin otro GET /api/tasks', async () => {
+    ready([task({ id: 'a' }), task({ id: 'b' }), done({ id: 'c' })]);
+
+    const result = store.delete('a');
+    const sent = deleteRequest('a'); // falla si hay más de un request
+    expect(sent.request.body).toBeNull();
+    expect(store.isDeleting('a')).toBe(true);
+    expect(store.isDeleting('b')).toBe(false);
+    expect(store.tasks()).toHaveLength(3); // sin actualización optimista
+    sent.flush(null, noContent);
+
+    await expect(result).resolves.toBe(true);
+    expect(store.pending().map((t) => t.id)).toEqual(['b']);
+    expect(store.completed().map((t) => t.id)).toEqual(['c']);
+    expect(store.isDeleting('a')).toBe(false);
+    http.expectNone({ method: 'GET', url: '/api/tasks' });
+  });
+
+  it('AC-4.9: delete() saca una Task completada de completed', async () => {
+    ready([task({ id: 'a' }), done({ id: 'c' })]);
+
+    const result = store.delete('c');
+    deleteRequest('c').flush(null, noContent);
+    await result;
+
+    expect(store.completed()).toEqual([]);
+    expect(store.pending().map((t) => t.id)).toEqual(['a']);
+  });
+
+  it('AC-4.9: un borrado que termina bien borra el mensaje de error', async () => {
+    ready([task({ id: 'a' })]);
+    const failed = store.delete('a');
+    deleteRequest('a').flush(null, { status: 500, statusText: 'Error' });
+    await failed;
+    expect(store.actionError()).toBe(DELETE_ERROR);
+
+    const retried = store.delete('a');
+    deleteRequest('a').flush(null, noContent);
+
+    await expect(retried).resolves.toBe(true);
+    expect(store.actionError()).toBeNull();
+    expect(store.tasks()).toEqual([]);
+  });
+
+  it('AC-4.12: delete() con un DELETE sin responder para esa Task no envía otro request', async () => {
+    ready([task({ id: 'a' })]);
+
+    const first = store.delete('a');
+    await expect(store.delete('a')).resolves.toBe(false);
+
+    const sent = deleteRequest('a'); // falla si hay más de un request
+    expect(store.isDeleting('a')).toBe(true);
+    expect(store.tasks()).toHaveLength(1);
+    expect(store.actionError()).toBeNull();
+    sent.flush(null, noContent);
+    await expect(first).resolves.toBe(true);
+    expect(store.tasks()).toEqual([]);
+  });
+
+  it('AC-4.12: un completar sin responder no frena el delete() de esa Task, y su respuesta tardía no la vuelve a agregar', async () => {
+    ready([task({ id: 'a' }), task({ id: 'b' })]);
+
+    const completing = store.complete('a');
+    const deleting = store.delete('a');
+    deleteRequest('a').flush(null, noContent);
+    await expect(deleting).resolves.toBe(true);
+    completeRequest('a').flush(done({ id: 'a' }));
+    await completing;
+
+    expect(store.tasks().map((t) => t.id)).toEqual(['b']);
+  });
+
+  it('AC-4.12: dos Task distintas pueden tener un borrado en curso a la vez', async () => {
+    ready([task({ id: 'a' }), task({ id: 'b' })]);
+
+    const first = store.delete('a');
+    const second = store.delete('b');
+    deleteRequest('b').flush(null, noContent);
+    deleteRequest('a').flush(null, noContent);
+
+    await expect(Promise.all([first, second])).resolves.toEqual([true, true]);
+    expect(store.tasks()).toEqual([]);
+  });
+
+  it.each([404, 500])(
+    'AC-4.13, AC-4.14: si DELETE responde %i setea "No se pudo borrar la tarea. Probá de nuevo." y deja la lista igual',
+    async (status) => {
+      const existing = [task({ id: 'a' }), done({ id: 'c' })];
+      ready(existing);
+
+      const result = store.delete('a');
+      deleteRequest('a').flush(
+        { message: 'boom' },
+        { status, statusText: 'Error' },
+      );
+
+      await expect(result).resolves.toBe(false);
+      expect(store.actionError()).toBe(
+        'No se pudo borrar la tarea. Probá de nuevo.',
+      );
+      expect(store.tasks()).toEqual(existing);
+      expect(store.isDeleting('a')).toBe(false);
+    },
+  );
+
+  it('AC-4.13, AC-4.14: si DELETE falla por error de red setea el mensaje de borrar y deja la lista igual', async () => {
+    const existing = [done({ id: 'c' })];
+    ready(existing);
+
+    const result = store.delete('c');
+    deleteRequest('c').error(new ProgressEvent('error'));
+
+    await expect(result).resolves.toBe(false);
+    expect(store.actionError()).toBe(DELETE_ERROR);
+    expect(store.tasks()).toEqual(existing);
   });
 });

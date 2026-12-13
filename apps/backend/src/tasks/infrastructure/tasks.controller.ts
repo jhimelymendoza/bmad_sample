@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   NotFoundException,
@@ -51,12 +52,24 @@ export class TasksController {
   reopen(@Param('id') id: string): Promise<TaskDto> {
     return found(this.tasks.reopen(id));
   }
+
+  /** Responde `204` sin body; un `:id` que no existe o con formato inválido da `404`. */
+  @Delete(':id')
+  @HttpCode(204)
+  async delete(@Param('id') id: string): Promise<void> {
+    await orNotFound(this.tasks.delete(id));
+  }
 }
 
 /** Arma el `TaskDto` y traduce `TaskNotFoundError` a `404`. */
 async function found(action: Promise<Task>): Promise<TaskDto> {
+  return toTaskDto(await orNotFound(action));
+}
+
+/** Traduce `TaskNotFoundError` a `404`. */
+async function orNotFound<T>(action: Promise<T>): Promise<T> {
   try {
-    return toTaskDto(await action);
+    return await action;
   } catch (error) {
     if (error instanceof TaskNotFoundError) {
       throw new NotFoundException(error.message);

@@ -30,6 +30,13 @@ export class TasksService {
     return this.change(id, (task) => task.reopen());
   }
 
+  /** Borra la `Task` para siempre. Lanza `TaskNotFoundError` si no existe. */
+  async delete(id: string): Promise<void> {
+    if (!(await this.tasks.remove(id))) {
+      throw new TaskNotFoundError();
+    }
+  }
+
   /** Busca la `Task`, le aplica la regla y la guarda solo si cambió. */
   private async change(id: string, rule: (task: Task) => Task): Promise<Task> {
     const task = await this.tasks.findById(id);

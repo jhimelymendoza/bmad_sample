@@ -101,6 +101,7 @@ describe('TasksController', () => {
         },
         findById: async () => null,
         save: async () => undefined,
+        remove: async () => false,
       }),
     );
 
@@ -193,10 +194,48 @@ describe('TasksController', () => {
           throw failure;
         },
         save: async () => undefined,
+        remove: async () => false,
       }),
     );
 
     await expect(controller.complete('1')).rejects.toBe(failure);
     await expect(controller.reopen('1')).rejects.toBe(failure);
+  });
+
+  // ---- Story 4: borrar ----
+
+  it('AC-4.8: DELETE /api/tasks/:id borra la Task y no devuelve body', async () => {
+    const controller = controllerWith([pendingTask()]);
+
+    await expect(controller.delete('1')).resolves.toBeUndefined();
+
+    await expect(controller.list()).resolves.toEqual([]);
+  });
+
+  it.each(['no-existe', 'abc'])(
+    'AC-4.15: DELETE /api/tasks/%s lanza NotFoundException y no borra nada',
+    async (id) => {
+      const controller = controllerWith([pendingTask()]);
+
+      await expect(controller.delete(id)).rejects.toThrow(NotFoundException);
+      await expect(controller.list()).resolves.toHaveLength(1);
+    },
+  );
+
+  it('AC-4.15: borrar no convierte en 404 un error que no es TaskNotFoundError', async () => {
+    const failure = new Error('MongoDB caído');
+    const controller = new TasksController(
+      new TasksService({
+        findAll: async () => [],
+        add: async () => pendingTask(),
+        findById: async () => null,
+        save: async () => undefined,
+        remove: async () => {
+          throw failure;
+        },
+      }),
+    );
+
+    await expect(controller.delete('1')).rejects.toBe(failure);
   });
 });

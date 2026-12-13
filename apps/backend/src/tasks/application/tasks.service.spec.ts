@@ -154,4 +154,53 @@ describe('TasksService', () => {
       await expect(repository.findAll()).resolves.toEqual([stored]);
     },
   );
+
+  // ---- Story 4: borrar ----
+
+  it('AC-4.8: delete() saca la Task del repository y deja las demás', async () => {
+    const other = new Task(
+      '2',
+      'Comprar pan',
+      new Date('2026-12-01T09:00:00.000Z'),
+      null,
+    );
+    const repository = new InMemoryTaskRepository([pendingTask(), other]);
+
+    await expect(
+      new TasksService(repository).delete('1'),
+    ).resolves.toBeUndefined();
+
+    await expect(repository.findAll()).resolves.toEqual([other]);
+  });
+
+  it('AC-4.8: delete() borra también una Task completada', async () => {
+    const repository = new InMemoryTaskRepository([completedTask()]);
+
+    await new TasksService(repository).delete('1');
+
+    await expect(repository.findAll()).resolves.toEqual([]);
+  });
+
+  it.each(['no-existe', 'abc'])(
+    'AC-4.15: delete() con el id "%s" lanza TaskNotFoundError y no borra nada',
+    async (id) => {
+      const stored = pendingTask();
+      const repository = new InMemoryTaskRepository([stored]);
+
+      await expect(new TasksService(repository).delete(id)).rejects.toThrow(
+        TaskNotFoundError,
+      );
+      await expect(repository.findAll()).resolves.toEqual([stored]);
+    },
+  );
+
+  it('AC-4.15: delete() dos veces sobre la misma Task lanza TaskNotFoundError la segunda vez', async () => {
+    const service = new TasksService(
+      new InMemoryTaskRepository([pendingTask()]),
+    );
+
+    await service.delete('1');
+
+    await expect(service.delete('1')).rejects.toThrow(TaskNotFoundError);
+  });
 });

@@ -20,6 +20,66 @@
   color: var(--task-card-title-done);
 }
 
+// Delete button: "✕" invisible hasta pasar el mouse por la tarjeta o enfocarla
+// con el teclado. El "✕" va en `content` para no sumarse al texto de la tarjeta.
+.delete {
+  flex: none;
+  padding: 0 2px;
+  background: none;
+  border: 0;
+  color: var(--delete-button-color);
+  font-size: 16px;
+  line-height: 1.2;
+  opacity: 0;
+
+  &::before {
+    content: '✕';
+  }
+
+  &:hover {
+    color: var(--delete-button-color-hover);
+  }
+}
+
+:host(:hover) .delete,
+:host(:focus-within) .delete {
+  opacity: 1;
+}
+
+// Delete confirmation: reemplaza el contenido de la tarjeta.
+.confirmation {
+  flex: 1;
+  min-width: 0;
+}
+
+.question {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.button {
+  padding: var(--button-padding);
+  background: var(--button-background);
+  border: var(--button-border);
+  border-radius: var(--button-radius);
+  font-size: var(--button-size);
+  font-weight: var(--button-weight);
+  line-height: var(--button-line-height);
+}
+
+.button-danger {
+  background: var(--button-danger-background);
+  border-color: var(--button-danger-background);
+  border-radius: var(--button-danger-radius);
+  color: var(--button-danger-color);
+}
+
 // Checkbox nativo con la piel de DESIGN.md: un círculo.
 .checkbox {
   appearance: none;

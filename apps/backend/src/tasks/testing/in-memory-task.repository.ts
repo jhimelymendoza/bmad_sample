@@ -30,4 +30,13 @@ export class InMemoryTaskRepository implements TaskRepository {
       this.tasks[index] = task;
     }
   }
+
+  async remove(id: string): Promise<boolean> {
+    const index = this.tasks.findIndex((stored) => stored.id === id);
+    if (index === -1) {
+      return false;
+    }
+    this.tasks.splice(index, 1);
+    return true;
+  }
 }

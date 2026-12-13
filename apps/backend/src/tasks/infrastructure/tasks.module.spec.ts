@@ -198,4 +198,36 @@ describe('TasksModule', () => {
       await expect(repository.findAll()).resolves.toEqual([created]);
     },
   );
+
+  // ---- Story 4: borrar ----
+
+  async function remove(id: string): Promise<Response> {
+    return fetch(`${await app.getUrl()}/api/tasks/${id}`, { method: 'DELETE' });
+  }
+
+  it('AC-4.8, AC-4.10: DELETE /api/tasks/:id responde 204 sin body y la Task no vuelve en GET /api/tasks', async () => {
+    const kept = await repository.add('Comprar pan');
+    const { id } = await repository.add('Comprar leche');
+
+    const response = await remove(id);
+
+    expect(response.status).toBe(204);
+    await expect(response.text()).resolves.toBe('');
+    const list = await fetch(`${await app.getUrl()}/api/tasks`);
+    const ids = (await list.json()).map((dto: { id: string }) => dto.id);
+    expect(ids).toEqual([kept.id]);
+    await expect(repository.findAll()).resolves.toEqual([kept]);
+  });
+
+  it.each(['no-existe', 'abc'])(
+    'AC-4.15: DELETE /api/tasks/%s responde 404 y el repository queda igual',
+    async (id) => {
+      const created = await repository.add('Comprar leche');
+
+      const response = await remove(id);
+
+      expect(response.status).toBe(404);
+      await expect(repository.findAll()).resolves.toEqual([created]);
+    },
+  );
 });

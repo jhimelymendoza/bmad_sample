@@ -20,7 +20,13 @@
       } @else if (store.pending().length === 0) {
       <app-empty-slot text="Nada pendiente" />
       } @for (task of store.pending(); track task.id) {
-      <app-task-card [task]="task" />
+      <app-task-card
+        [task]="task"
+        [confirming]="confirmingId() === task.id"
+        (requestDelete)="openConfirmation(task.id)"
+        (confirmDelete)="confirmDelete(task.id)"
+        (cancelDelete)="cancelConfirmation(task.id)"
+      />
       }
     </app-column>
 
@@ -33,7 +39,13 @@
       } @else if (store.completed().length === 0) {
       <app-empty-slot text="Lo que completes aparece acá" />
       } @for (task of store.completed(); track task.id) {
-      <app-task-card [task]="task" />
+      <app-task-card
+        [task]="task"
+        [confirming]="confirmingId() === task.id"
+        (requestDelete)="openConfirmation(task.id)"
+        (confirmDelete)="confirmDelete(task.id)"
+        (cancelDelete)="cancelConfirmation(task.id)"
+      />
       }
     </app-column>
   </div>

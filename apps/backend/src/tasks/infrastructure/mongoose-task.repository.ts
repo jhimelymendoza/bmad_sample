@@ -34,6 +34,15 @@ export class MongooseTaskRepository implements TaskRepository {
       .updateOne({ _id: task.id }, { $set: { completedAt: task.completedAt } })
       .exec();
   }
+
+  async remove(id: string): Promise<boolean> {
+    // Un id que no es ObjectId haría lanzar CastError a Mongoose.
+    if (!Types.ObjectId.isValid(id)) {
+      return false;
+    }
+    const { deletedCount } = await this.model.deleteOne({ _id: id }).exec();
+    return deletedCount === 1;
+  }
 }
 
 function toTask(record: TaskRecord & { _id: Types.ObjectId }): Task {

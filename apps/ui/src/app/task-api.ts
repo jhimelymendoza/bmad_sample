@@ -24,4 +24,9 @@ export class TaskApi {
   reopen(id: string): Observable<TaskDto> {
     return this.http.post<TaskDto>(`/api/tasks/${id}/reopen`, null);
   }
+
+  /** `204` sin body. */
+  delete(id: string): Observable<void> {
+    return this.http.delete<void>(`/api/tasks/${id}`);
+  }
 }

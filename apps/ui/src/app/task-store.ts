@@ -8,6 +8,7 @@ export type LoadStatus = 'loading' | 'ready' | 'loadError';
 export const CREATE_ERROR = 'No se pudo agregar la tarea. Probá de nuevo.';
 export const COMPLETE_ERROR = 'No se pudo completar la tarea. Probá de nuevo.';
 export const REOPEN_ERROR = 'No se pudo reabrir la tarea. Probá de nuevo.';
+export const DELETE_ERROR = 'No se pudo borrar la tarea. Probá de nuevo.';
 
 /** Único dueño de la lista y de los estados de carga y de error (AD-5). */
 @Injectable({ providedIn: 'root' })
@@ -21,6 +22,11 @@ export class TaskStore {
   private readonly _actionError = signal<string | null>(null);
   /** Ids de las `Task` con un completar o reabrir sin responder. */
   private readonly inProgress = new Set<string>();
+  /**
+   * Ids de las `Task` con un borrado sin responder. Va aparte de
+   * `inProgress`: un completar sin responder no frena un "Borrar".
+   */
+  private readonly deleting = new Set<string>();
 
   readonly status = this._status.asReadonly();
   readonly tasks = this._tasks.asReadonly();
@@ -126,6 +132,39 @@ export class TaskStore {
     } finally {
       this.inProgress.delete(id);
     }
+  }
+
+  /**
+   * Borra una `Task`. Devuelve `true` solo si el backend confirmó (AD-4): la
+   * `Task` sale de la lista con la respuesta `2xx`, sin volver a pedir
+   * `GET /api/tasks`. Ante una falla la lista queda igual.
+   *
+   * No hace nada, y devuelve `false`, si esa `Task` ya tiene un borrado en
+   * curso.
+   */
+  async delete(id: string): Promise<boolean> {
+    if (this.deleting.has(id)) {
+      return false;
+    }
+    this.deleting.add(id);
+    try {
+      await firstValueFrom(this.api.delete(id));
+      this._tasks.update((tasks) => tasks.filter((task) => task.id !== id));
+      this._actionError.set(null);
+      return true;
+    } catch {
+      // Toda respuesta que no es 2xx y todo error de red es una falla de
+      // acción. El body del error no se lee.
+      this._actionError.set(DELETE_ERROR);
+      return false;
+    } finally {
+      this.deleting.delete(id);
+    }
+  }
+
+  /** `true` mientras el `DELETE` de esa `Task` espera respuesta. */
+  isDeleting(id: string): boolean {
+    return this.deleting.has(id);
   }
 
   dismissError(): void {
