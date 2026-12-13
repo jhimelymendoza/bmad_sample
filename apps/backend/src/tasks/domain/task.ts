@@ -29,4 +29,23 @@ export class Task {
   get completed(): boolean {
     return this.completedAt !== null;
   }
+
+  /**
+   * Devuelve la `Task` completada en `now`. Si ya está completada devuelve la
+   * misma `Task`, con su `completedAt` original.
+   */
+  complete(now: Date): Task {
+    if (this.completed) {
+      return this;
+    }
+    return new Task(this.id, this.title, this.createdAt, now);
+  }
+
+  /** Devuelve la `Task` pendiente. Si ya está pendiente devuelve la misma `Task`. */
+  reopen(): Task {
+    if (!this.completed) {
+      return this;
+    }
+    return new Task(this.id, this.title, this.createdAt, null);
+  }
 }

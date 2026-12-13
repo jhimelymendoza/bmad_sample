@@ -11,6 +11,9 @@ const EMPTY_PENDING = 'No hay tareas todavía';
 const EMPTY_COMPLETED = 'Lo que completes aparece acá';
 const LOAD_ERROR = 'No se pudo cargar la lista.';
 const CREATE_ERROR = 'No se pudo agregar la tarea. Probá de nuevo.';
+const COMPLETE_ERROR = 'No se pudo completar la tarea. Probá de nuevo.';
+const REOPEN_ERROR = 'No se pudo reabrir la tarea. Probá de nuevo.';
+const NOTHING_PENDING = 'Nada pendiente';
 
 describe('App', () => {
   let fixture: ComponentFixture<App>;
@@ -296,12 +299,12 @@ describe('App', () => {
     expect(cardTitles('Completadas')).toEqual([]);
   });
 
-  it('AC-2.1: la task card muestra solo el title, sin checkbox ni delete button', async () => {
+  it('AC-2.1: la task card muestra solo el title, sin delete button', async () => {
     await respond([task({ title: 'Comprar leche' })]);
 
     const card = column('Pendientes').querySelector('app-task-card');
     expect(card?.textContent?.trim()).toBe('Comprar leche');
-    expect(card?.querySelector('input, button')).toBeNull();
+    expect(card?.querySelector('button')).toBeNull();
   });
 
   it('AC-2.2: "Pendientes" ordena las task cards por createdAt, de la más nueva a la más vieja', async () => {
@@ -709,5 +712,420 @@ describe('App', () => {
     expect(close?.textContent?.trim()).toBe('×');
     expect(close?.getAttribute('aria-label')).toBe('Cerrar');
     expect(banner()?.contains(close)).toBe(true);
+  });
+
+  // ---- Story 3: completar y reabrir ----
+
+  const done = (over: Partial<TaskDto>): TaskDto =>
+    task({
+      completed: true,
+      completedAt: '2026-12-10T10:00:00.000Z',
+      ...over,
+    });
+  const card = (title: string) => {
+    const found = Array.from(page.querySelectorAll('app-task-card')).find(
+      (c) => c.querySelector('.title')?.textContent?.trim() === title,
+    );
+    if (!found) throw new Error(`No existe la task card ${title}`);
+    return found;
+  };
+  const checkbox = (title: string) => {
+    const found = card(title).querySelector('input');
+    if (!found) throw new Error(`La task card ${title} no tiene checkbox`);
+    return found;
+  };
+  const columnOf = (title: string) =>
+    card(title)
+      .closest('app-column')
+      ?.querySelector('.column-name')
+      ?.textContent?.trim();
+  const struck = (title: string) => card(title).classList.contains('done');
+
+  async function clickCheckbox(title: string): Promise<void> {
+    checkbox(title).click();
+    await settle();
+  }
+
+  const completeRequest = (id: string) =>
+    http.expectOne({ method: 'POST', url: `/api/tasks/${id}/complete` });
+  const reopenRequest = (id: string) =>
+    http.expectOne({ method: 'POST', url: `/api/tasks/${id}/reopen` });
+
+  /** Recarga: una página nueva, con un TaskStore nuevo. */
+  async function reload(): Promise<void> {
+    fixture.destroy();
+    http.verify();
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [App],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(App);
+    page = fixture.nativeElement;
+    await fixture.whenStable();
+  }
+
+  const leche = task({
+    id: 'leche',
+    title: 'Comprar leche',
+    createdAt: '2026-12-02T10:00:00.000Z',
+  });
+  const lecheDone: TaskDto = {
+    ...leche,
+    completed: true,
+    completedAt: '2026-12-13T10:00:00.000Z',
+  };
+  const board = [
+    task({ id: 'new', title: 'Nueva', createdAt: '2026-12-03T10:00:00.000Z' }),
+    leche,
+    task({ id: 'old', title: 'Vieja', createdAt: '2026-12-01T10:00:00.000Z' }),
+    done({
+      id: 'c1',
+      title: 'Completada antes',
+      completedAt: '2026-12-04T10:00:00.000Z',
+    }),
+  ];
+
+  it('AC-3.1: un click en el checkbox de una pendiente envía un solo POST /api/tasks/:id/complete, sin body ni GET /api/tasks, y no mueve la tarjeta hasta la respuesta', async () => {
+    await respond(board);
+
+    await clickCheckbox('Comprar leche');
+
+    const sent = completeRequest('leche'); // falla si hay más de un request
+    expect(sent.request.body).toBeNull();
+    expect(columnOf('Comprar leche')).toBe('Pendientes');
+    expect(checkbox('Comprar leche').checked).toBe(false);
+    expect(counter('Pendientes')).toBe('3');
+    expect(counter('Completadas')).toBe('1');
+
+    sent.flush(lecheDone);
+    await settle();
+
+    expect(columnOf('Comprar leche')).toBe('Completadas');
+    expect(checkbox('Comprar leche').checked).toBe(true);
+    http.expectNone({ method: 'GET', url: '/api/tasks' });
+  });
+
+  it('AC-3.3: cuando el backend confirma, la tarjeta es la primera de "Completadas" y los dos contadores cambian', async () => {
+    await respond(board);
+
+    await clickCheckbox('Comprar leche');
+    completeRequest('leche').flush(lecheDone);
+    await settle();
+
+    expect(cardTitles('Completadas')).toEqual([
+      'Comprar leche',
+      'Completada antes',
+    ]);
+    expect(cardTitles('Pendientes')).toEqual(['Nueva', 'Vieja']);
+    expect(counter('Pendientes')).toBe('2');
+    expect(counter('Completadas')).toBe('2');
+  });
+
+  it('AC-3.3: al completar la primera Task desaparece "Lo que completes aparece acá"', async () => {
+    await respond([leche]);
+    expect(emptySlot('Completadas')).toBe(EMPTY_COMPLETED);
+
+    await clickCheckbox('Comprar leche');
+    completeRequest('leche').flush(lecheDone);
+    await settle();
+
+    expect(emptySlot('Completadas')).toBeUndefined();
+    expect(cardTitles('Completadas')).toEqual(['Comprar leche']);
+  });
+
+  it('AC-3.4: "Completadas" ordena las task cards de la completada más reciente a la más antigua', async () => {
+    await respond([
+      done({
+        id: 'b',
+        title: 'Segunda',
+        completedAt: '2026-12-05T10:00:00.000Z',
+      }),
+      done({
+        id: 'c',
+        title: 'Tercera',
+        completedAt: '2026-12-06T10:00:00.000Z',
+      }),
+      done({
+        id: 'a',
+        title: 'Primera',
+        completedAt: '2026-12-04T10:00:00.000Z',
+      }),
+    ]);
+
+    expect(cardTitles('Completadas')).toEqual([
+      'Tercera',
+      'Segunda',
+      'Primera',
+    ]);
+    expect(counter('Completadas')).toBe('3');
+  });
+
+  it('AC-3.5: el title de una completada va tachado y el de una pendiente no', async () => {
+    await respond(board);
+
+    expect(struck('Completada antes')).toBe(true);
+    expect(struck('Comprar leche')).toBe(false);
+
+    await clickCheckbox('Comprar leche');
+    expect(struck('Comprar leche')).toBe(false); // todavía sin respuesta
+    completeRequest('leche').flush(lecheDone);
+    await settle();
+
+    expect(struck('Comprar leche')).toBe(true);
+  });
+
+  it('AC-3.6: un click en el checkbox de una completada envía un solo POST /api/tasks/:id/reopen y la tarjeta vuelve a "Pendientes" sin tachar', async () => {
+    await respond([lecheDone]);
+
+    await clickCheckbox('Comprar leche');
+
+    const sent = reopenRequest('leche'); // falla si hay más de un request
+    expect(sent.request.body).toBeNull();
+    expect(columnOf('Comprar leche')).toBe('Completadas');
+    expect(checkbox('Comprar leche').checked).toBe(true);
+
+    sent.flush(leche);
+    await settle();
+
+    expect(columnOf('Comprar leche')).toBe('Pendientes');
+    expect(struck('Comprar leche')).toBe(false);
+    expect(checkbox('Comprar leche').checked).toBe(false);
+    expect(counter('Pendientes')).toBe('1');
+    expect(counter('Completadas')).toBe('0');
+    expect(emptySlot('Completadas')).toBe(EMPTY_COMPLETED);
+    http.expectNone({ method: 'GET', url: '/api/tasks' });
+  });
+
+  it('AC-3.8: al reabrir, la tarjeta vuelve a su lugar en "Pendientes" según su createdAt, entre las dos pendientes', async () => {
+    await respond([board[0], lecheDone, board[2]]);
+    expect(cardTitles('Pendientes')).toEqual(['Nueva', 'Vieja']);
+
+    await clickCheckbox('Comprar leche');
+    reopenRequest('leche').flush(leche);
+    await settle();
+
+    expect(cardTitles('Pendientes')).toEqual([
+      'Nueva',
+      'Comprar leche',
+      'Vieja',
+    ]);
+    expect(cardTitles('Completadas')).toEqual([]);
+  });
+
+  it('AC-3.9: tras recargar la página cada tarjeta sigue en la misma columna y posición', async () => {
+    await respond(board);
+    await clickCheckbox('Comprar leche');
+    completeRequest('leche').flush(lecheDone);
+    await settle();
+    const pendingBefore = cardTitles('Pendientes');
+    const completedBefore = cardTitles('Completadas');
+
+    await reload();
+    // El backend devuelve lo guardado, sin un orden garantizado.
+    await respond([board[3], board[2], lecheDone, board[0]]);
+
+    expect(pendingBefore).toEqual(['Nueva', 'Vieja']);
+    expect(completedBefore).toEqual(['Comprar leche', 'Completada antes']);
+    expect(cardTitles('Pendientes')).toEqual(pendingBefore);
+    expect(cardTitles('Completadas')).toEqual(completedBefore);
+    expect(struck('Comprar leche')).toBe(true);
+  });
+
+  it('AC-3.10: con solo completadas muestra "Nada pendiente" en "Pendientes" y no "No hay tareas todavía"', async () => {
+    await respond([lecheDone]);
+
+    expect(emptySlot('Pendientes')).toBe(NOTHING_PENDING);
+    expect(page.textContent).not.toContain(EMPTY_PENDING);
+    expect(counter('Pendientes')).toBe('0');
+  });
+
+  it('AC-3.10: al completar la última pendiente aparece "Nada pendiente", y al reabrirla desaparece', async () => {
+    await respond([leche]);
+    expect(emptySlot('Pendientes')).toBeUndefined();
+
+    await clickCheckbox('Comprar leche');
+    completeRequest('leche').flush(lecheDone);
+    await settle();
+    expect(emptySlot('Pendientes')).toBe(NOTHING_PENDING);
+
+    await clickCheckbox('Comprar leche');
+    reopenRequest('leche').flush(leche);
+    await settle();
+    expect(emptySlot('Pendientes')).toBeUndefined();
+    expect(page.textContent).not.toContain(NOTHING_PENDING);
+  });
+
+  it('AC-3.11: con el request sin responder, un segundo click en el checkbox no envía otro request y deja tarjeta y contadores igual', async () => {
+    await respond(board);
+
+    await clickCheckbox('Comprar leche');
+    await clickCheckbox('Comprar leche');
+
+    const sent = completeRequest('leche'); // falla si hay más de un request
+    http.expectNone({ method: 'POST', url: '/api/tasks/leche/reopen' });
+    expect(columnOf('Comprar leche')).toBe('Pendientes');
+    expect(checkbox('Comprar leche').checked).toBe(false);
+    expect(checkbox('Comprar leche').disabled).toBe(false);
+    expect(counter('Pendientes')).toBe('3');
+    expect(counter('Completadas')).toBe('1');
+
+    sent.flush(lecheDone);
+    await settle();
+    expect(columnOf('Comprar leche')).toBe('Completadas');
+  });
+
+  it.each([404, 500])(
+    'AC-3.12, AC-3.14: si completar responde %i muestra "No se pudo completar la tarea. Probá de nuevo." y la tarjeta sigue en "Pendientes" sin marcar',
+    async (status) => {
+      await respond(board);
+
+      await clickCheckbox('Comprar leche');
+      completeRequest('leche').flush(
+        { message: 'boom del backend' },
+        { status, statusText: 'Error' },
+      );
+      await settle();
+
+      expect(banner()?.querySelector('.message')?.textContent?.trim()).toBe(
+        COMPLETE_ERROR,
+      );
+      expect(page.textContent).not.toContain('boom del backend');
+      expect(cardTitles('Pendientes')).toEqual([
+        'Nueva',
+        'Comprar leche',
+        'Vieja',
+      ]);
+      expect(cardTitles('Completadas')).toEqual(['Completada antes']);
+      expect(checkbox('Comprar leche').checked).toBe(false);
+      expect(struck('Comprar leche')).toBe(false);
+      expect(counter('Pendientes')).toBe('3');
+      expect(counter('Completadas')).toBe('1');
+    },
+  );
+
+  it('AC-3.12, AC-3.14: si completar falla por error de red muestra el banner de completar y el tablero queda igual', async () => {
+    await respond(board);
+
+    await clickCheckbox('Comprar leche');
+    completeRequest('leche').error(new ProgressEvent('error'));
+    await settle();
+
+    expect(banner()?.textContent).toContain(COMPLETE_ERROR);
+    expect(columnOf('Comprar leche')).toBe('Pendientes');
+    expect(checkbox('Comprar leche').checked).toBe(false);
+  });
+
+  it('AC-3.12: tras una falla de crear y luego una de completar, el banner muestra solo el texto de completar', async () => {
+    await respond(board);
+    await type('Comprar pan');
+    await pressEnter();
+    await failCreation(500);
+    expect(banner()?.textContent).toContain(CREATE_ERROR);
+
+    await clickCheckbox('Comprar leche');
+    completeRequest('leche').flush(null, { status: 500, statusText: 'Error' });
+    await settle();
+
+    expect(page.querySelectorAll('app-error-banner')).toHaveLength(1);
+    expect(banner()?.querySelector('.message')?.textContent?.trim()).toBe(
+      COMPLETE_ERROR,
+    );
+    expect(page.textContent).not.toContain(CREATE_ERROR);
+  });
+
+  it.each([404, 500])(
+    'AC-3.13, AC-3.14: si reabrir responde %i muestra "No se pudo reabrir la tarea. Probá de nuevo." y la tarjeta sigue en "Completadas" marcada',
+    async (status) => {
+      await respond(board);
+
+      await clickCheckbox('Completada antes');
+      reopenRequest('c1').flush(
+        { message: 'boom del backend' },
+        { status, statusText: 'Error' },
+      );
+      await settle();
+
+      expect(banner()?.querySelector('.message')?.textContent?.trim()).toBe(
+        REOPEN_ERROR,
+      );
+      expect(page.textContent).not.toContain('boom del backend');
+      expect(cardTitles('Completadas')).toEqual(['Completada antes']);
+      expect(cardTitles('Pendientes')).toEqual([
+        'Nueva',
+        'Comprar leche',
+        'Vieja',
+      ]);
+      expect(checkbox('Completada antes').checked).toBe(true);
+      expect(struck('Completada antes')).toBe(true);
+      expect(counter('Pendientes')).toBe('3');
+      expect(counter('Completadas')).toBe('1');
+    },
+  );
+
+  it('AC-3.13, AC-3.14: si reabrir falla por error de red muestra el banner de reabrir y el tablero queda igual', async () => {
+    await respond(board);
+
+    await clickCheckbox('Completada antes');
+    reopenRequest('c1').error(new ProgressEvent('error'));
+    await settle();
+
+    expect(banner()?.textContent).toContain(REOPEN_ERROR);
+    expect(columnOf('Completada antes')).toBe('Completadas');
+    expect(checkbox('Completada antes').checked).toBe(true);
+  });
+
+  it('AC-3.12: un completar que termina bien oculta el action error banner', async () => {
+    await respond(board);
+    await clickCheckbox('Comprar leche');
+    completeRequest('leche').flush(null, { status: 500, statusText: 'Error' });
+    await settle();
+    expect(banner()).toBeTruthy();
+
+    await clickCheckbox('Comprar leche');
+    completeRequest('leche').flush(lecheDone);
+    await settle();
+
+    expect(banner()).toBeNull();
+    expect(columnOf('Comprar leche')).toBe('Completadas');
+  });
+
+  it('AC-3.18: el checkbox es un input de tipo checkbox, a la izquierda del title, y activarlo envía el request', async () => {
+    await respond(board);
+
+    const box = checkbox('Comprar leche');
+    expect(box.tagName).toBe('INPUT');
+    expect(box.type).toBe('checkbox');
+    expect(box.disabled).toBe(false);
+    expect(card('Comprar leche').firstElementChild).toBe(box);
+    expect(card('Comprar leche').querySelector('[role="checkbox"]')).toBeNull();
+
+    // jsdom no convierte Espacio en click; en el navegador, Espacio sobre un
+    // checkbox nativo dispara este mismo click.
+    box.focus();
+    expect(document.activeElement).toBe(box);
+    box.click();
+    await settle();
+
+    completeRequest('leche').flush(lecheDone);
+    await settle();
+    expect(columnOf('Comprar leche')).toBe('Completadas');
+  });
+
+  it('AC-3.19: el checkbox de una pendiente tiene el nombre accesible "Completar: {title}"', async () => {
+    await respond(board);
+
+    expect(checkbox('Comprar leche').getAttribute('aria-label')).toBe(
+      'Completar: Comprar leche',
+    );
+  });
+
+  it('AC-3.20: el checkbox de una completada tiene el nombre accesible "Reabrir: {title}"', async () => {
+    await respond([lecheDone]);
+
+    expect(checkbox('Comprar leche').getAttribute('aria-label')).toBe(
+      'Reabrir: Comprar leche',
+    );
   });
 });

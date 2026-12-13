@@ -17,6 +17,8 @@
       <app-skeleton-card />
       } @else if (store.tasks().length === 0) {
       <app-empty-slot text="No hay tareas todavía" />
+      } @else if (store.pending().length === 0) {
+      <app-empty-slot text="Nada pendiente" />
       } @for (task of store.pending(); track task.id) {
       <app-task-card [task]="task" />
       }
@@ -30,6 +32,8 @@
       <app-skeleton-card />
       } @else if (store.completed().length === 0) {
       <app-empty-slot text="Lo que completes aparece acá" />
+      } @for (task of store.completed(); track task.id) {
+      <app-task-card [task]="task" />
       }
     </app-column>
   </div>

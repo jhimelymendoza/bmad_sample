@@ -14,3 +14,37 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+:host(.done) .title {
+  text-decoration: line-through;
+  color: var(--task-card-title-done);
+}
+
+// Checkbox nativo con la piel de DESIGN.md: un círculo.
+.checkbox {
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-content: center;
+  width: var(--checkbox-size);
+  height: var(--checkbox-size);
+  margin: 1px 0 0;
+  padding: 0;
+  border: var(--checkbox-border);
+  border-radius: var(--checkbox-radius);
+  background: none;
+  cursor: pointer;
+
+  &:checked {
+    border-color: var(--checkbox-checked-fill);
+    background: var(--checkbox-checked-fill);
+  }
+
+  &:checked::before {
+    content: '✓';
+    color: var(--checkbox-check-mark);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+  }
+}

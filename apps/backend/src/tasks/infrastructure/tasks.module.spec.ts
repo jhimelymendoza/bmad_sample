@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { getConnectionToken, getModelToken } from '@nestjs/mongoose';
 import { Test } from '@nestjs/testing';
+import { Task } from '../domain/task';
 import { TASK_REPOSITORY } from '../domain/task.repository';
 import { InMemoryTaskRepository } from '../testing/in-memory-task.repository';
 import { TaskRecord } from './task.schema';
@@ -104,6 +105,97 @@ describe('TasksModule', () => {
 
       expect(response.status).toBe(400);
       await expect(repository.findAll()).resolves.toEqual([]);
+    },
+  );
+
+  // ---- Story 3: completar y reabrir ----
+
+  async function act(id: string, action: 'complete' | 'reopen') {
+    return fetch(`${await app.getUrl()}/api/tasks/${id}/${action}`, {
+      method: 'POST',
+    });
+  }
+
+  async function seed(completedAt: Date | null): Promise<void> {
+    const created = await repository.add('Comprar leche');
+    await repository.save(
+      new Task(created.id, created.title, created.createdAt, completedAt),
+    );
+  }
+
+  it('AC-3.2: POST /api/tasks/:id/complete responde 200 con completed true y guarda completedAt', async () => {
+    const { id } = await repository.add('Comprar leche');
+
+    const response = await act(id, 'complete');
+
+    expect(response.status).toBe(200);
+    const dto = await response.json();
+    expect(dto).toEqual({
+      id,
+      title: 'Comprar leche',
+      completed: true,
+      createdAt: expect.any(String),
+      completedAt: expect.any(String),
+    });
+    expect(new Date(dto.completedAt).toISOString()).toBe(dto.completedAt);
+    const stored = await repository.findById(id);
+    expect(stored?.completedAt?.toISOString()).toBe(dto.completedAt);
+  });
+
+  it('AC-3.7: POST /api/tasks/:id/reopen responde 200 con completed false y completedAt null', async () => {
+    await seed(new Date('2026-12-02T10:00:00.000Z'));
+    const [{ id }] = await repository.findAll();
+
+    const response = await act(id, 'reopen');
+
+    expect(response.status).toBe(200);
+    const dto = await response.json();
+    expect(dto.completed).toBe(false);
+    expect(dto.completedAt).toBeNull();
+    expect((await repository.findById(id))?.completedAt).toBeNull();
+  });
+
+  it('AC-3.15: POST /api/tasks/:id/complete sobre una completada responde 200 y conserva el completedAt original', async () => {
+    await seed(new Date('2026-12-02T10:00:00.000Z'));
+    const [{ id }] = await repository.findAll();
+
+    const response = await act(id, 'complete');
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).completedAt).toBe(
+      '2026-12-02T10:00:00.000Z',
+    );
+  });
+
+  it('AC-3.16: POST /api/tasks/:id/reopen sobre una pendiente responde 200 sin cambios', async () => {
+    const created = await repository.add('Comprar leche');
+
+    const response = await act(created.id, 'reopen');
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      id: created.id,
+      title: 'Comprar leche',
+      completed: false,
+      createdAt: created.createdAt.toISOString(),
+      completedAt: null,
+    });
+  });
+
+  it.each([
+    ['no-existe', 'complete'],
+    ['no-existe', 'reopen'],
+    ['abc', 'complete'],
+    ['abc', 'reopen'],
+  ] as const)(
+    'AC-3.17: POST /api/tasks/%s/%s responde 404 y el repository queda igual',
+    async (id, action) => {
+      const created = await repository.add('Comprar leche');
+
+      const response = await act(id, action);
+
+      expect(response.status).toBe(404);
+      await expect(repository.findAll()).resolves.toEqual([created]);
     },
   );
 });

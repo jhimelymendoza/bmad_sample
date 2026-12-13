@@ -166,3 +166,152 @@ describe('POST /api/tasks', () => {
     expect(afterReload.data).toEqual(beforeReload.data);
   });
 });
+
+describe('POST /api/tasks/:id/complete y POST /api/tasks/:id/reopen', () => {
+  // AD-8: cada test arranca con la collection `tasks` de `todo_app_test` vacía.
+  beforeEach(() => {
+    clearTasks();
+  });
+
+  afterAll(() => {
+    clearTasks();
+  });
+
+  // axios rechaza un 404 salvo con `validateStatus`. Los dos endpoints van sin body.
+  const act = (id: string, action: 'complete' | 'reopen') =>
+    axios.post(`/api/tasks/${id}/${action}`, undefined, {
+      validateStatus: () => true,
+    });
+
+  const pendingSeed = {
+    title: 'Comprar leche',
+    createdAt: '2026-12-01T10:00:00.000Z',
+    completedAt: null,
+  };
+  const completedSeed = {
+    title: 'Crear el monorepo Nx',
+    createdAt: '2026-12-01T09:00:00.000Z',
+    completedAt: '2026-12-02T10:00:00.000Z',
+  };
+
+  it('AC-3.2: completar una pendiente responde 200 con completed true y completedAt ISO 8601, y el document guarda completedAt', async () => {
+    const [id] = insertTasks([pendingSeed]);
+    const before = Date.now();
+
+    const res = await act(id, 'complete');
+
+    expect(res.status).toBe(200);
+    expect(res.data).toEqual({
+      id,
+      title: 'Comprar leche',
+      completed: true,
+      createdAt: '2026-12-01T10:00:00.000Z',
+      completedAt: expect.any(String),
+    });
+    expect(new Date(res.data.completedAt).toISOString()).toBe(
+      res.data.completedAt,
+    );
+    expect(new Date(res.data.completedAt).getTime()).toBeGreaterThanOrEqual(
+      before - 1000,
+    );
+    const stored = await axios.get('/api/tasks');
+    expect(stored.data).toEqual([res.data]);
+    expect(countTasks()).toBe(1);
+  });
+
+  it('AC-3.7: reabrir una completada responde 200 con completed false y completedAt null, y el document queda pendiente', async () => {
+    const [id] = insertTasks([completedSeed]);
+
+    const res = await act(id, 'reopen');
+
+    expect(res.status).toBe(200);
+    expect(res.data).toEqual({
+      id,
+      title: 'Crear el monorepo Nx',
+      completed: false,
+      createdAt: '2026-12-01T09:00:00.000Z',
+      completedAt: null,
+    });
+    const stored = await axios.get('/api/tasks');
+    expect(stored.data).toEqual([res.data]);
+  });
+
+  it('AC-3.9: tras completar una Task, cada GET /api/tasks la devuelve con completed true y el mismo completedAt', async () => {
+    const [completedId, otherId] = insertTasks([pendingSeed, completedSeed]);
+
+    const completed = (await act(completedId, 'complete')).data;
+    const beforeReload = await axios.get('/api/tasks');
+    const afterReload = await axios.get('/api/tasks');
+
+    expect(beforeReload.data).toHaveLength(2);
+    expect(beforeReload.data).toEqual(
+      expect.arrayContaining([
+        completed,
+        {
+          id: otherId,
+          title: 'Crear el monorepo Nx',
+          completed: true,
+          createdAt: '2026-12-01T09:00:00.000Z',
+          completedAt: '2026-12-02T10:00:00.000Z',
+        },
+      ]),
+    );
+    expect(afterReload.data).toEqual(beforeReload.data);
+  });
+
+  it('AC-3.15: completar una completada responde 200 y conserva el completedAt original', async () => {
+    const [id] = insertTasks([completedSeed]);
+
+    const res = await act(id, 'complete');
+
+    expect(res.status).toBe(200);
+    expect(res.data.completed).toBe(true);
+    expect(res.data.completedAt).toBe('2026-12-02T10:00:00.000Z');
+    const stored = await axios.get('/api/tasks');
+    expect(stored.data[0].completedAt).toBe('2026-12-02T10:00:00.000Z');
+  });
+
+  it('AC-3.15: completar dos veces seguidas devuelve el completedAt de la primera vez', async () => {
+    const [id] = insertTasks([pendingSeed]);
+
+    const first = await act(id, 'complete');
+    const second = await act(id, 'complete');
+
+    expect(second.status).toBe(200);
+    expect(second.data).toEqual(first.data);
+  });
+
+  it('AC-3.16: reabrir una pendiente responde 200 y la devuelve sin cambios', async () => {
+    const [id] = insertTasks([pendingSeed]);
+
+    const res = await act(id, 'reopen');
+
+    expect(res.status).toBe(200);
+    expect(res.data).toEqual({
+      id,
+      title: 'Comprar leche',
+      completed: false,
+      createdAt: '2026-12-01T10:00:00.000Z',
+      completedAt: null,
+    });
+  });
+
+  it.each([
+    ['que no existe', '000000000000000000000000', 'complete'],
+    ['que no existe', '000000000000000000000000', 'reopen'],
+    ['con formato inválido', 'abc', 'complete'],
+    ['con formato inválido', 'abc', 'reopen'],
+  ] as const)(
+    'AC-3.17: con un id %s (%s), %s responde 404 y las Task guardadas quedan igual',
+    async (_case, id, action) => {
+      insertTasks([pendingSeed, completedSeed]);
+      const before = await axios.get('/api/tasks');
+
+      const res = await act(id, action);
+
+      expect(res.status).toBe(404);
+      const after = await axios.get('/api/tasks');
+      expect(after.data).toEqual(before.data);
+    },
+  );
+});

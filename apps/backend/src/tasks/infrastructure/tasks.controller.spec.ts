@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { TasksService } from '../application/tasks.service';
 import { Task } from '../domain/task';
 import { InMemoryTaskRepository } from '../testing/in-memory-task.repository';
@@ -99,11 +99,104 @@ describe('TasksController', () => {
         add: async () => {
           throw failure;
         },
+        findById: async () => null,
+        save: async () => undefined,
       }),
     );
 
     await expect(controller.create({ title: 'Comprar leche' })).rejects.toBe(
       failure,
     );
+  });
+
+  // ---- Story 3: completar y reabrir ----
+
+  const pendingTask = () =>
+    new Task('1', 'Comprar leche', new Date('2026-12-01T10:00:00.000Z'), null);
+  const completedTask = () =>
+    new Task(
+      '1',
+      'Comprar leche',
+      new Date('2026-12-01T10:00:00.000Z'),
+      new Date('2026-12-02T10:00:00.000Z'),
+    );
+
+  it('AC-3.2: POST /api/tasks/:id/complete devuelve el TaskDto con completed true y completedAt ISO 8601', async () => {
+    const controller = controllerWith([pendingTask()]);
+
+    const dto = await controller.complete('1');
+
+    expect(dto).toEqual({
+      id: '1',
+      title: 'Comprar leche',
+      completed: true,
+      createdAt: '2026-12-01T10:00:00.000Z',
+      completedAt: expect.any(String),
+    });
+    expect(new Date(dto.completedAt as string).toISOString()).toBe(
+      dto.completedAt,
+    );
+    await expect(controller.list()).resolves.toEqual([dto]);
+  });
+
+  it('AC-3.7: POST /api/tasks/:id/reopen devuelve el TaskDto con completed false y completedAt null', async () => {
+    const controller = controllerWith([completedTask()]);
+
+    const dto = await controller.reopen('1');
+
+    expect(dto).toEqual({
+      id: '1',
+      title: 'Comprar leche',
+      completed: false,
+      createdAt: '2026-12-01T10:00:00.000Z',
+      completedAt: null,
+    });
+    await expect(controller.list()).resolves.toEqual([dto]);
+  });
+
+  it('AC-3.15: POST /api/tasks/:id/complete sobre una completada conserva el completedAt original', async () => {
+    const dto = await controllerWith([completedTask()]).complete('1');
+
+    expect(dto.completed).toBe(true);
+    expect(dto.completedAt).toBe('2026-12-02T10:00:00.000Z');
+  });
+
+  it('AC-3.16: POST /api/tasks/:id/reopen sobre una pendiente la devuelve sin cambios', async () => {
+    const dto = await controllerWith([pendingTask()]).reopen('1');
+
+    expect(dto).toEqual({
+      id: '1',
+      title: 'Comprar leche',
+      completed: false,
+      createdAt: '2026-12-01T10:00:00.000Z',
+      completedAt: null,
+    });
+  });
+
+  it.each(['no-existe', 'abc'])(
+    'AC-3.17: completar y reabrir con el id "%s" lanzan NotFoundException',
+    async (id) => {
+      const controller = controllerWith([pendingTask()]);
+
+      await expect(controller.complete(id)).rejects.toThrow(NotFoundException);
+      await expect(controller.reopen(id)).rejects.toThrow(NotFoundException);
+    },
+  );
+
+  it('AC-3.17: completar y reabrir no convierten en 404 un error que no es TaskNotFoundError', async () => {
+    const failure = new Error('MongoDB caído');
+    const controller = new TasksController(
+      new TasksService({
+        findAll: async () => [],
+        add: async () => pendingTask(),
+        findById: async () => {
+          throw failure;
+        },
+        save: async () => undefined,
+      }),
+    );
+
+    await expect(controller.complete('1')).rejects.toBe(failure);
+    await expect(controller.reopen('1')).rejects.toBe(failure);
   });
 });

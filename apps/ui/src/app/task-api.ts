@@ -16,4 +16,12 @@ export class TaskApi {
     const body: CreateTaskDto = { title };
     return this.http.post<TaskDto>('/api/tasks', body);
   }
+
+  complete(id: string): Observable<TaskDto> {
+    return this.http.post<TaskDto>(`/api/tasks/${id}/complete`, null);
+  }
+
+  reopen(id: string): Observable<TaskDto> {
+    return this.http.post<TaskDto>(`/api/tasks/${id}/reopen`, null);
+  }
 }

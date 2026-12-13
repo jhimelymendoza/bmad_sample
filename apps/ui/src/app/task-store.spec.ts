@@ -5,7 +5,12 @@ import {
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import type { TaskDto } from 'task-contract';
-import { CREATE_ERROR, TaskStore } from './task-store';
+import {
+  COMPLETE_ERROR,
+  CREATE_ERROR,
+  REOPEN_ERROR,
+  TaskStore,
+} from './task-store';
 
 describe('TaskStore', () => {
   let store: TaskStore;
@@ -293,5 +298,198 @@ describe('TaskStore', () => {
     sent.flush(task({ id: 'n1' }), { status: 201, statusText: 'Created' });
     await expect(first).resolves.toBe(true);
     expect(store.tasks()).toHaveLength(1);
+  });
+
+  // ---- Story 3: completar y reabrir ----
+
+  const completeRequest = (id: string) =>
+    http.expectOne({ method: 'POST', url: `/api/tasks/${id}/complete` });
+  const reopenRequest = (id: string) =>
+    http.expectOne({ method: 'POST', url: `/api/tasks/${id}/reopen` });
+  const done = (over: Partial<TaskDto>): TaskDto =>
+    task({
+      completed: true,
+      completedAt: '2026-12-10T10:00:00.000Z',
+      ...over,
+    });
+
+  it('AC-3.1: complete() envía un solo POST /api/tasks/:id/complete sin body y reemplaza la Task con la respuesta, sin otro GET /api/tasks', async () => {
+    ready([task({ id: 'a' }), task({ id: 'b' })]);
+
+    const result = store.complete('a');
+    const sent = completeRequest('a'); // falla si hay más de un request
+    expect(sent.request.body).toBeNull();
+    expect(store.pending().map((t) => t.id)).toEqual(['a', 'b']); // sin actualización optimista
+    const response = done({ id: 'a' });
+    sent.flush(response);
+    await result;
+
+    expect(store.pending().map((t) => t.id)).toEqual(['b']);
+    expect(store.completed()).toEqual([response]);
+    expect(store.tasks()).toHaveLength(2);
+    http.expectNone({ method: 'GET', url: '/api/tasks' });
+  });
+
+  it('AC-3.3, AC-3.4: la Task recién completada queda primera en completed, por completedAt descendente', async () => {
+    ready([
+      task({ id: 'a' }),
+      done({ id: 'c1', completedAt: '2026-12-04T10:00:00.000Z' }),
+      done({ id: 'c2', completedAt: '2026-12-05T10:00:00.000Z' }),
+    ]);
+
+    const result = store.complete('a');
+    completeRequest('a').flush(
+      done({ id: 'a', completedAt: '2026-12-13T10:00:00.000Z' }),
+    );
+    await result;
+
+    expect(store.completed().map((t) => t.id)).toEqual(['a', 'c2', 'c1']);
+  });
+
+  it('AC-3.6, AC-3.8: reopen() envía un solo POST /api/tasks/:id/reopen sin body y la Task vuelve a pending en su lugar por createdAt', async () => {
+    ready([
+      task({ id: 'new', createdAt: '2026-12-03T10:00:00.000Z' }),
+      task({ id: 'old', createdAt: '2026-12-01T10:00:00.000Z' }),
+      done({ id: 'mid', createdAt: '2026-12-02T10:00:00.000Z' }),
+    ]);
+
+    const result = store.reopen('mid');
+    const sent = reopenRequest('mid');
+    expect(sent.request.body).toBeNull();
+    expect(store.completed().map((t) => t.id)).toEqual(['mid']); // sin actualización optimista
+    sent.flush(task({ id: 'mid', createdAt: '2026-12-02T10:00:00.000Z' }));
+    await result;
+
+    expect(store.pending().map((t) => t.id)).toEqual(['new', 'mid', 'old']);
+    expect(store.completed()).toEqual([]);
+    http.expectNone({ method: 'GET', url: '/api/tasks' });
+  });
+
+  it('AC-3.11: complete() con un request sin responder para esa Task no envía otro request', async () => {
+    ready([task({ id: 'a' })]);
+
+    const first = store.complete('a');
+    await store.complete('a');
+    await store.reopen('a');
+
+    const sent = completeRequest('a'); // falla si hay más de un request
+    http.expectNone({ method: 'POST', url: '/api/tasks/a/reopen' });
+    expect(store.pending().map((t) => t.id)).toEqual(['a']);
+    sent.flush(done({ id: 'a' }));
+    await first;
+    expect(store.completed().map((t) => t.id)).toEqual(['a']);
+  });
+
+  it('AC-3.11: reopen() con un request sin responder para esa Task no envía otro request', async () => {
+    ready([done({ id: 'a' })]);
+
+    const first = store.reopen('a');
+    await store.reopen('a');
+
+    const sent = reopenRequest('a'); // falla si hay más de un request
+    expect(store.completed().map((t) => t.id)).toEqual(['a']);
+    sent.flush(task({ id: 'a' }));
+    await first;
+    expect(store.pending().map((t) => t.id)).toEqual(['a']);
+  });
+
+  it('AC-3.11: dos Task distintas pueden estar en curso a la vez, y una Task acepta otra acción cuando la anterior respondió', async () => {
+    ready([task({ id: 'a' }), task({ id: 'b' })]);
+
+    const first = store.complete('a');
+    const second = store.complete('b');
+    completeRequest('a').flush(done({ id: 'a' }));
+    completeRequest('b').flush(done({ id: 'b' }));
+    await Promise.all([first, second]);
+    expect(store.completed()).toHaveLength(2);
+
+    const third = store.reopen('a');
+    reopenRequest('a').flush(task({ id: 'a' }));
+    await third;
+    expect(store.pending().map((t) => t.id)).toEqual(['a']);
+  });
+
+  it.each([404, 500])(
+    'AC-3.12, AC-3.14: si completar responde %i setea "No se pudo completar la tarea. Probá de nuevo." y deja la lista igual',
+    async (status) => {
+      const existing = [task({ id: 'a' }), done({ id: 'c' })];
+      ready(existing);
+
+      const result = store.complete('a');
+      completeRequest('a').flush(
+        { message: 'boom' },
+        { status, statusText: 'Error' },
+      );
+      await result;
+
+      expect(store.actionError()).toBe(
+        'No se pudo completar la tarea. Probá de nuevo.',
+      );
+      expect(store.tasks()).toEqual(existing);
+    },
+  );
+
+  it('AC-3.12, AC-3.14: si completar falla por error de red setea el mensaje de completar, deja la lista igual y permite reintentar', async () => {
+    const existing = [task({ id: 'a' })];
+    ready(existing);
+
+    const result = store.complete('a');
+    completeRequest('a').error(new ProgressEvent('error'));
+    await result;
+
+    expect(store.actionError()).toBe(COMPLETE_ERROR);
+    expect(store.tasks()).toEqual(existing);
+
+    const retried = store.complete('a');
+    completeRequest('a').flush(done({ id: 'a' }));
+    await retried;
+    expect(store.actionError()).toBeNull();
+    expect(store.completed().map((t) => t.id)).toEqual(['a']);
+  });
+
+  it.each([404, 500])(
+    'AC-3.13, AC-3.14: si reabrir responde %i setea "No se pudo reabrir la tarea. Probá de nuevo." y deja la lista igual',
+    async (status) => {
+      const existing = [task({ id: 'a' }), done({ id: 'c' })];
+      ready(existing);
+
+      const result = store.reopen('c');
+      reopenRequest('c').flush(
+        { message: 'boom' },
+        { status, statusText: 'Error' },
+      );
+      await result;
+
+      expect(store.actionError()).toBe(
+        'No se pudo reabrir la tarea. Probá de nuevo.',
+      );
+      expect(store.tasks()).toEqual(existing);
+    },
+  );
+
+  it('AC-3.13, AC-3.14: si reabrir falla por error de red setea el mensaje de reabrir y deja la lista igual', async () => {
+    const existing = [done({ id: 'c' })];
+    ready(existing);
+
+    const result = store.reopen('c');
+    reopenRequest('c').error(new ProgressEvent('error'));
+    await result;
+
+    expect(store.actionError()).toBe(REOPEN_ERROR);
+    expect(store.tasks()).toEqual(existing);
+  });
+
+  it('AC-3.12: tras una falla de crear y luego una de completar, actionError es solo el mensaje de completar', async () => {
+    ready([task({ id: 'a' })]);
+    const created = store.create('Comprar pan');
+    post().flush(null, { status: 500, statusText: 'Error' });
+    await created;
+    expect(store.actionError()).toBe(CREATE_ERROR);
+
+    const completed = store.complete('a');
+    completeRequest('a').flush(null, { status: 500, statusText: 'Error' });
+    await completed;
+
+    expect(store.actionError()).toBe(COMPLETE_ERROR);
   });
 });

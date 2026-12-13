@@ -3,12 +3,16 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  NotFoundException,
+  Param,
   Post,
 } from '@nestjs/common';
 import type { CreateTaskDto, TaskDto } from 'task-contract';
 import { TasksService } from '../application/tasks.service';
 import { InvalidTitleError } from '../domain/invalid-title.error';
 import { Task } from '../domain/task';
+import { TaskNotFoundError } from '../domain/task-not-found.error';
 
 @Controller('tasks')
 export class TasksController {
@@ -32,6 +36,32 @@ export class TasksController {
       }
       throw error;
     }
+  }
+
+  /** Responde `200`; un `:id` que no existe o con formato inválido da `404`. */
+  @Post(':id/complete')
+  @HttpCode(200)
+  complete(@Param('id') id: string): Promise<TaskDto> {
+    return found(this.tasks.complete(id));
+  }
+
+  /** Responde `200`; un `:id` que no existe o con formato inválido da `404`. */
+  @Post(':id/reopen')
+  @HttpCode(200)
+  reopen(@Param('id') id: string): Promise<TaskDto> {
+    return found(this.tasks.reopen(id));
+  }
+}
+
+/** Arma el `TaskDto` y traduce `TaskNotFoundError` a `404`. */
+async function found(action: Promise<Task>): Promise<TaskDto> {
+  try {
+    return toTaskDto(await action);
+  } catch (error) {
+    if (error instanceof TaskNotFoundError) {
+      throw new NotFoundException(error.message);
+    }
+    throw error;
   }
 }
 

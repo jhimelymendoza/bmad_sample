@@ -19,6 +19,21 @@ export class MongooseTaskRepository implements TaskRepository {
   async add(title: string): Promise<Task> {
     return toTask(await this.model.create({ title }));
   }
+
+  async findById(id: string): Promise<Task | null> {
+    // Un id que no es ObjectId haría lanzar CastError a Mongoose.
+    if (!Types.ObjectId.isValid(id)) {
+      return null;
+    }
+    const record = await this.model.findById(id).exec();
+    return record === null ? null : toTask(record);
+  }
+
+  async save(task: Task): Promise<void> {
+    await this.model
+      .updateOne({ _id: task.id }, { $set: { completedAt: task.completedAt } })
+      .exec();
+  }
 }
 
 function toTask(record: TaskRecord & { _id: Types.ObjectId }): Task {
