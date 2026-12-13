@@ -2,11 +2,15 @@
 title: "TO-DO List Web App"
 template: prd-epic
 label: "Epic PRD"
-version: 1.2.0
+version: 1.3.0
 status: final
 created: "2026-12-13"
 updated: "2026-12-13"
-sources: []
+sources:
+  - ../ux-quick-todo-app/ux-quick-todo-app.md
+  - ../ux-quick-todo-app/EXPERIENCE.md
+  - ../ux-quick-todo-app/DESIGN.md
+  - ../ux-quick-todo-app/mockups/tablero.html
 ---
 
 # TO-DO List Web App
@@ -15,7 +19,7 @@ sources: []
 
 - [Context](#context): problema, alcance, OKR-1, nouns, stack
 - [Invariants](#invariants): INV-1 a INV-3
-- [Journeys and flows](#journeys-and-flows): UJ-1 a UJ-3, orden de la lista
+- [Journeys and flows](#journeys-and-flows): UJ-1 a UJ-3, tablero de dos columnas, orden
 - [Requirements](#requirements): REQ-01 a REQ-26
 - [Rules, edge cases and failure modes](#rules-edge-cases-and-failure-modes): casos borde, estados de una Task
 - [Instrumentation](#instrumentation): cómo se mide OKR-1
@@ -26,7 +30,7 @@ sources: []
 
 **Problema y para quién.** Proyecto para aprender BMad Method con un caso real y simple. No compite con otras apps de TO-DO. Un solo usuario (el autor), en el navegador de su computadora.
 
-**Fuera de alcance.** Login, usuarios, editar títulos, fechas de vencimiento, categorías, mobile, deploy.
+**Fuera de alcance.** Login, usuarios, editar títulos, fechas de vencimiento, categorías, mobile, deploy. Sin drag and drop: las tarjetas no se arrastran, ni entre columnas ni para reordenar; una `Task` se completa y se reabre con su checkbox.
 
 **Key results.**
 
@@ -47,29 +51,29 @@ sources: []
 
 El protagonista de todos los journeys es el único usuario de la app, en el navegador de su computadora.
 
-**Orden de la lista.** Primero las `Task` pendientes, de la más nueva a la más vieja por fecha de creación. Después las `Task` completadas, de la completada más recientemente a la más antigua. Al desmarcar una `Task`, vuelve a su lugar original entre las pendientes según su fecha de creación.
+**Tablero y orden.** La pantalla es un tablero de dos columnas, al estilo de Trello: "Pendientes" a la izquierda y "Completadas" a la derecha (diseño en [Quick UX](../ux-quick-todo-app/ux-quick-todo-app.md)). En "Pendientes", las `Task` van de la más nueva a la más vieja por fecha de creación. En "Completadas", de la completada más recientemente a la más antigua. Al desmarcar una `Task`, vuelve a su lugar original en "Pendientes" según su fecha de creación.
 
 ### UJ-1 — Capturar una tarea
 
 1. El usuario abre la página. Si no hay ninguna `Task`, la app muestra el mensaje "No hay tareas todavía". (REQ-01, REQ-04, REQ-05)
 2. El usuario escribe "Comprar leche" en el campo de título y presiona Enter. (REQ-08, REQ-09, REQ-12, REQ-13)
-3. La app muestra "Comprar leche" arriba de la lista. (REQ-02)
+3. La app muestra "Comprar leche" como primera tarjeta de la columna "Pendientes". (REQ-02)
 4. La app limpia el campo y lo deja listo para la siguiente `Task`. (REQ-10)
-5. El usuario recarga la página y "Comprar leche" sigue en la lista. (REQ-06)
+5. El usuario recarga la página y "Comprar leche" sigue en "Pendientes". (REQ-06)
 
 ### UJ-2 — Completar y reabrir una tarea
 
-1. El usuario marca "Comprar leche" como completada. (REQ-16)
-2. La app muestra "Comprar leche" tachada y la mueve al inicio del bloque de completadas, debajo de las pendientes. (REQ-03, REQ-17)
-3. El usuario desmarca "Comprar leche". (REQ-18)
-4. La app la muestra sin tachar, de vuelta en su lugar original entre las pendientes. (REQ-02)
+1. El usuario marca el checkbox de "Comprar leche". (REQ-16)
+2. La app muestra "Comprar leche" tachada y la mueve al inicio de la columna "Completadas", a la derecha de "Pendientes". (REQ-03, REQ-17)
+3. El usuario desmarca el checkbox de "Comprar leche". (REQ-18)
+4. La app la muestra sin tachar, de vuelta en su lugar original en la columna "Pendientes". (REQ-02)
 5. El usuario recarga la página y cada `Task` conserva su estado y su posición. (REQ-06)
 
 ### UJ-3 — Borrar una tarea
 
 1. El usuario pide borrar "Comprar leche".
 2. La app pide confirmación y avisa que el borrado es permanente. (REQ-19)
-3. El usuario confirma y la app quita "Comprar leche" de la lista. No hay forma de deshacer. (REQ-20)
+3. El usuario confirma y la app quita "Comprar leche" del tablero. No hay forma de deshacer. (REQ-20)
 4. Flujo alterno: el usuario cancela y la `Task` queda como estaba. (REQ-21)
 5. El usuario recarga la página y "Comprar leche" no vuelve. (REQ-06)
 
@@ -78,8 +82,8 @@ El protagonista de todos los journeys es el único usuario de la app, en el nave
 **Lista**
 
 - **REQ-01 — Show list:** WHEN the user opens the page, the app shall display every stored `Task`.
-- **REQ-02 — Pending order:** The app shall display pending `Task` records first, ordered by creation date, newest first.
-- **REQ-03 — Completed order:** The app shall display completed `Task` records after pending `Task` records, ordered by completion date, most recent first.
+- **REQ-02 — Pending column:** The app shall display pending `Task` records in the left column, "Pendientes", ordered by creation date, newest first.
+- **REQ-03 — Completed column:** The app shall display completed `Task` records in a column, "Completadas", to the right of the "Pendientes" column, ordered by completion date, most recent first.
 - **REQ-04 — Empty message:** WHILE no `Task` exists, the app shall display the message "No hay tareas todavía".
 - **REQ-05 — Loading indicator:** WHILE the `Task` list loads, the app shall display a loading indicator in place of the empty message.
 - **REQ-06 — Same list after reload:** WHEN the user reloads the page, the app shall display the same `Task` records, states, and order as before the reload.
@@ -98,9 +102,9 @@ El protagonista de todos los journeys es el único usuario de la app, en el nave
 
 **Completar y reabrir**
 
-- **REQ-16 — Complete Task:** WHEN the user marks a pending `Task` as completed, the app shall store the completed state with the completion date.
+- **REQ-16 — Complete Task:** WHEN the user checks the checkbox of a pending `Task`, the app shall store the completed state with the completion date.
 - **REQ-17 — Strikethrough:** The app shall display the `title` of every completed `Task` with strikethrough.
-- **REQ-18 — Reopen Task:** WHEN the user unmarks a completed `Task`, the app shall store the `Task` as pending.
+- **REQ-18 — Reopen Task:** WHEN the user unchecks the checkbox of a completed `Task`, the app shall store the `Task` as pending.
 
 **Borrar**
 
@@ -157,8 +161,8 @@ Cada test lleva en su nombre el id del AC que cubre y la descripción de lo que 
 | Story | Resultado | Journey |
 |---|---|---|
 | **S1 — Setup + lista vacía** | El monorepo (Nx, Angular, NestJS, MongoDB) corre en local. El usuario abre la página y ve "No hay tareas todavía", con indicador de carga y con mensaje de error y reintento si la lista no carga. | UJ-1, paso 1 |
-| **S2 — Capturar tareas y verlas en la lista** | El usuario agrega `Task` con Enter y las ve en la lista, con el orden y las validaciones del título. La lista sobrevive a la recarga. Incluye la falla de creación. | UJ-1, pasos 2 a 5 |
-| **S3 — Completar y reabrir** | El usuario marca y desmarca `Task`; las completadas se ven tachadas y en su bloque, con el orden definido. Incluye las fallas de completar y reabrir. | UJ-2 |
+| **S2 — Capturar tareas y verlas en el tablero** | El usuario agrega `Task` con Enter y las ve en la columna "Pendientes", con el orden y las validaciones del título. La lista sobrevive a la recarga. Incluye la falla de creación. | UJ-1, pasos 2 a 5 |
+| **S3 — Completar y reabrir** | El usuario marca y desmarca el checkbox de una `Task`; las completadas se ven tachadas en la columna "Completadas", a la derecha de "Pendientes", con el orden definido. Sin drag and drop. Incluye las fallas de completar y reabrir. | UJ-2 |
 | **S4 — Borrar** | El usuario borra una `Task` con confirmación de borrado permanente, o cancela. Incluye la falla de borrar. | UJ-3 |
 
 Cada story incluye sus tests automatizados de backend y frontend, uno o más por AC.
@@ -189,4 +193,4 @@ Para el architecture document:
 | **OQ-1 — DDD en NestJS** | Cómo aplicar DDD simple en el backend NestJS (capas y módulos). | Architecture document | Antes de empezar S1 | S1 y, con ella, todos los REQ |
 | **OQ-2 — NestJS con MongoDB** | Cómo conectar NestJS con MongoDB. | Architecture document | Antes de empezar S1 | S1 y, con ella, todos los REQ |
 
-Para el diseño de la pantalla: ninguna por ahora.
+Para el diseño de la pantalla: ninguna. El diseño está en [Quick UX](../ux-quick-todo-app/ux-quick-todo-app.md).
