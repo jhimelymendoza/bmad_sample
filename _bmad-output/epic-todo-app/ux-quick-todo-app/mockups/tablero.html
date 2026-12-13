@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TO-DO — Tablero (mockup)</title>
+<style>
+/* Mockup de la pantalla única. Tokens: DESIGN.md. Comportamiento: EXPERIENCE.md (#layout, #component-patterns, #state-patterns, #microcopy). Si este archivo contradice EXPERIENCE.md, gana EXPERIENCE.md. La barra oscura superior es del mockup, no del diseño. */
+:root{--bg:#1F4B43;--col:#EFEDE6;--card:#FFFFFF;--ink:#1C2422;--muted:#5E6865;--accent:#B8480F;--danger:#C2362B;--line:#DAD6CB}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.bar{position:sticky;top:0;z-index:5;background:#16161a;color:#e8e8ea;font-size:13px;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+.bar .grp{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.bar .lbl{color:#8d8d96;margin-right:4px}
+.bar button{background:#2a2a31;border:0;border-radius:6px;padding:6px 10px}
+.bar button[aria-pressed=true]{background:#fff;color:#16161a;font-weight:600}
+.bar .why{flex-basis:100%;color:#b9b9c2}
+main{max-width:760px;margin:40px auto;padding:0 24px 80px}
+h1{margin:0 0 20px;color:#fff;font-size:22px;font-weight:700;letter-spacing:-.01em}
+.banner{background:#fff;border-left:4px solid var(--danger);color:var(--danger);border-radius:8px;padding:10px 12px;margin-bottom:16px;display:flex;justify-content:space-between;gap:12px;font-weight:600}
+.banner button{background:none;border:0;font-size:18px;line-height:1;padding:0 4px}
+.board{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.colm{background:var(--col);border-radius:14px;padding:12px}
+.colm h2{margin:2px 4px 12px;font-size:14px;font-weight:700;display:flex;justify-content:space-between}
+.colm h2 span{color:var(--muted);font-weight:500}
+.add{background:var(--card);border-radius:10px;padding:10px 12px;box-shadow:0 1px 0 var(--line);margin-bottom:10px;border:2px solid transparent}
+.add:focus-within{border-color:var(--accent)}
+.add input{width:100%;font:inherit;color:inherit;border:0;outline:0;background:transparent}
+.add input::placeholder{color:var(--muted)}
+.meta{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-top:6px}
+.meta .near{color:var(--danger);font-weight:700}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+li{background:var(--card);border-radius:10px;padding:10px 12px;box-shadow:0 1px 0 var(--line);display:flex;gap:10px;align-items:flex-start}
+li .t{flex:1;min-width:0;overflow-wrap:anywhere}
+li.done .t{text-decoration:line-through;color:var(--muted)}
+.chk{flex:none;width:18px;height:18px;margin-top:1px;border:2px solid var(--muted);border-radius:50%;background:none;padding:0}
+.done .chk{background:var(--bg);border-color:var(--bg)}
+.done .chk::before{content:"✓";color:#fff;font:700 11px/14px system-ui;display:block}
+.del{flex:none;background:none;border:0;padding:0 2px;color:var(--muted);opacity:0;font-size:16px;line-height:1.2}
+.del::before{content:"✕"}
+li:hover .del,li:focus-within .del{opacity:1}
+.del:hover{color:var(--danger)}
+.confirm{flex:1}
+.acts{display:flex;gap:8px;margin-top:8px}
+.btn{background:#fff;border:1px solid var(--line);border-radius:8px;padding:5px 12px;font-weight:600}
+.btn.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+.msg{color:var(--muted);text-align:center;padding:22px 8px;border:1.5px dashed var(--line);border-radius:10px}
+.full{grid-column:1/-1;background:var(--col);border-radius:14px;padding:36px;text-align:center}
+.full .btn{display:block;margin:14px auto 0}
+.sk{height:40px;border-radius:10px;background:var(--line);animation:p 1.1s ease-in-out infinite alternate}
+@keyframes p{from{opacity:.45}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.sk{animation:none}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="grp" id="states"><span class="lbl">Estado</span>
+    <button data-st="list">Con tareas</button><button data-st="empty">Vacía</button><button data-st="loading">Cargando</button><button data-st="loaderr">Falla de carga</button><button data-st="acterr">Falla al agregar</button></div>
+  <div class="why">Mockup — la barra oscura es solo para cambiar de estado; no forma parte de la app. El mockup responde al instante; la app real espera la confirmación del backend.</div>
+</div>
+<main>
+  <h1>Tareas</h1>
+  <div id="banner"></div>
+  <div class="board" id="board"></div>
+</main>
+<script>
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let tasks,seq=10,confirmId=null,state='list',err='',draft='';
+function seed(){const n=Date.now();tasks=[
+  {id:1,title:'Comprar leche',created:n-1e5,done:null},
+  {id:2,title:'Leer cómo aplicar DDD simple en NestJS',created:n-2e5,done:null},
+  {id:3,title:'Escribir los tests del primer acceptance criterion',created:n-3e5,done:null},
+  {id:4,title:'Levantar MongoDB en local',created:n-4e5,done:n-5e4},
+  {id:5,title:'Crear el monorepo Nx',created:n-5e5,done:n-9e4}];}
+function card(t){
+  if(confirmId===t.id)return `<li><div class="confirm"><div>¿Borrar “${esc(t.title)}”? Es permanente, no se puede deshacer.</div><div class="acts"><button class="btn danger" data-act="yes" data-id="${t.id}">Borrar</button><button class="btn" data-act="no">Cancelar</button></div></div></li>`;
+  return `<li class="${t.done?'done':''}"><button class="chk" data-act="toggle" data-id="${t.id}" role="checkbox" aria-checked="${!!t.done}" aria-label="${t.done?'Reabrir':'Completar'}: ${esc(t.title)}"></button><span class="t">${esc(t.title)}</span><button class="del" data-act="del" data-id="${t.id}" aria-label="Borrar: ${esc(t.title)}"></button></li>`;
+}
+const field=()=>`<div class="add"><input id="title" maxlength="200" placeholder="¿Qué hay que hacer?" aria-label="Título de la tarea" value="${esc(draft)}"><div class="meta"><span>Enter para agregar</span><span id="count" class="${draft.length>=180?'near':''}">${draft.length}/200</span></div></div>`;
+function render(focus){
+  document.querySelectorAll('#states button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.st===state));
+  document.getElementById('banner').innerHTML=err?`<div class="banner" role="alert"><span>${err}</span><button data-act="closeerr" aria-label="Cerrar">×</button></div>`:'';
+  const B=document.getElementById('board');
+  if(state==='loaderr'){B.innerHTML='<div class="full" role="alert">No se pudo cargar la lista.<button class="btn" data-act="retry">Reintentar</button></div>';return;}
+  let P,D,np='',nd='';
+  if(state==='loading'){P='<ul><div class="sk"></div><div class="sk"></div></ul>';D='<ul><div class="sk"></div></ul>';}
+  else{
+    const p=tasks.filter(t=>!t.done).sort((x,y)=>y.created-x.created),d=tasks.filter(t=>t.done).sort((x,y)=>y.done-x.done);
+    np=p.length;nd=d.length;
+    P=p.length?`<ul>${p.map(card).join('')}</ul>`:`<div class="msg">${tasks.length?'Nada pendiente':'No hay tareas todavía'}</div>`;
+    D=d.length?`<ul>${d.map(card).join('')}</ul>`:'<div class="msg">Lo que completes aparece acá</div>';
+  }
+  B.innerHTML=`<section class="colm"><h2>Pendientes <span>${np}</span></h2>${field()}${P}</section><section class="colm"><h2>Completadas <span>${nd}</span></h2>${D}</section>`;
+  if(focus!==false){const i=document.getElementById('title');i.focus();i.setSelectionRange(draft.length,draft.length);}
+}
+function setState(s){state=s;err='';confirmId=null;draft='';
+  if(s==='list')seed(); if(s==='empty')tasks=[];
+  if(s==='acterr'){seed();draft='Comprar pan';err='No se pudo agregar la tarea. Probá de nuevo.';}
+  render();}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.st){setState(b.dataset.st);return;}
+  const id=+b.dataset.id,t=tasks&&tasks.find(x=>x.id===id);
+  switch(b.dataset.act){
+    case'toggle':t.done=t.done?null:Date.now();confirmId=null;break;
+    case'del':confirmId=id;break;
+    case'yes':tasks=tasks.filter(x=>x.id!==id);confirmId=null;if(!tasks.length)state='empty';break;
+    case'no':confirmId=null;break;
+    case'closeerr':err='';break;
+    case'retry':setState('list');return;
+    default:return;
+  }
+  render(b.dataset.act!=='del');
+  if(b.dataset.act==='del'){const n=document.querySelector('[data-act=no]');n&&n.focus();}
+});
+document.addEventListener('input',e=>{if(e.target.id!=='title')return;draft=e.target.value;const c=document.getElementById('count');c.textContent=draft.length+'/200';c.className=draft.length>=180?'near':'';});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&confirmId!==null){confirmId=null;render();return;}
+  if(e.key!=='Enter'||e.target.id!=='title')return;
+  const v=draft.trim();if(!v||state==='loading')return;
+  tasks.push({id:++seq,title:v,created:Date.now(),done:null});draft='';err='';state='list';render();
+});
+setState('list');
+</script>
+</body>
+</html>
