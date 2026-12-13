@@ -3,7 +3,7 @@ title: 'Borrar'
 type: feature
 ticket: '4'
 created: '2026-12-13'
-status: built
+status: done
 baseline_revision: '609d04a7165620cc40a711ad37fe2be5bafdbfde'
 route: full
 route_source: auto
