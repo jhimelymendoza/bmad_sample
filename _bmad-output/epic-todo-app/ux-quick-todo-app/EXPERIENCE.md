@@ -24,7 +24,7 @@ Un tablero centrado de 760px de ancho máximo. De arriba hacia abajo:
 
 Cada columna muestra su nombre y la cantidad de `Task` que contiene. El title field es el primer elemento de la columna "Pendientes". Cada `Task` es una task card.
 
-El orden dentro de cada columna es el del PRD (REQ-02, REQ-03). La columna "Completadas" a la derecha cumple "completadas después de pendientes" (REQ-03); el usuario lo confirmó sobre el boceto.
+El orden dentro de cada columna es el del PRD (REQ-02, REQ-03). La columna "Completadas" a la derecha es lo que pide REQ-03 (PRD 1.3.0): «in a column, "Completadas", to the right of the "Pendientes" column, ordered by completion date, most recent first»; el usuario lo confirmó sobre el boceto.
 
 ## Voice and Tone
 
