@@ -3,7 +3,7 @@ title: "TO-DO List Web App"
 template: prd-epic
 label: "Epic PRD"
 version: 1.2.0
-status: draft
+status: final
 created: "2026-12-13"
 updated: "2026-12-13"
 sources: []
@@ -12,7 +12,15 @@ sources: []
 # TO-DO List Web App
 
 ## Table of Contents
-<!-- open -->
+
+- [Context](#context): problema, alcance, OKR-1, nouns, stack
+- [Invariants](#invariants): INV-1 a INV-3
+- [Journeys and flows](#journeys-and-flows): UJ-1 a UJ-3, orden de la lista
+- [Requirements](#requirements): REQ-01 a REQ-26
+- [Rules, edge cases and failure modes](#rules-edge-cases-and-failure-modes): casos borde, estados de una Task
+- [Instrumentation](#instrumentation): cómo se mide OKR-1
+- [Chunky story slice map](#chunky-story-slice-map): S1 a S4, coverage matrix
+- [Open questions](#open-questions): OQ-1, OQ-2
 
 ## Context
 
@@ -26,7 +34,7 @@ sources: []
 
 **Nouns.** `Task`: `title` (máximo 200 caracteres), estado `completed` o no, fecha de creación, fecha en que se completó.
 
-**Systems.** Monorepo Nx; frontend Angular; backend NestJS con DDD (simple); MongoDB. Todo corre en la computadora del usuario.
+**Systems.** Monorepo Nx; frontend Angular; backend NestJS con DDD (simple); MongoDB. Todo corre en la computadora del usuario. MongoDB ya corre en esa máquina y lo levanta el usuario; la app se conecta a `mongodb://localhost:27017`.
 
 
 ## Invariants
@@ -144,25 +152,14 @@ Estados de una `Task`.
 
 Cada test lleva en su nombre el id del AC que cubre y la descripción de lo que comprueba (por ejemplo, "AC-2: no agrega una `Task` con título vacío"), para poder revisar que ningún AC quedó sin test.
 
-## Seams
-<!-- settled out: el epic no intercambia nada con otro epic, otro equipo ni un servicio externo; todo corre en local -->
-
-## Product specifics
-<!-- settled out: no aplica ninguna condición (sin modelo de IA, sin marca, sin developers externos, sin hardware) -->
-
-## Changes to the parent
-<!-- settled out: standalone epic, no parent PRD -->
-
 ## Chunky story slice map
-<!-- open -->
-
-_Propuesta, pendiente de confirmar._
 
 | Story | Resultado | Journey |
 |---|---|---|
-| **S1 — Capturar y ver tareas** | El usuario abre la app en local, agrega `Task` con Enter y las ve en la lista, que sobrevive a la recarga. Incluye el setup del monorepo (Nx, Angular, NestJS, MongoDB), la validación del título y las fallas de carga y de creación. | UJ-1 |
-| **S2 — Completar y reabrir** | El usuario marca y desmarca `Task`; las completadas se ven tachadas y en su bloque, con el orden definido. Incluye las fallas de completar y reabrir. | UJ-2 |
-| **S3 — Borrar** | El usuario borra una `Task` con confirmación de borrado permanente, o cancela. Incluye la falla de borrar. | UJ-3 |
+| **S1 — Setup + lista vacía** | El monorepo (Nx, Angular, NestJS, MongoDB) corre en local. El usuario abre la página y ve "No hay tareas todavía", con indicador de carga y con mensaje de error y reintento si la lista no carga. | UJ-1, paso 1 |
+| **S2 — Capturar tareas y verlas en la lista** | El usuario agrega `Task` con Enter y las ve en la lista, con el orden y las validaciones del título. La lista sobrevive a la recarga. Incluye la falla de creación. | UJ-1, pasos 2 a 5 |
+| **S3 — Completar y reabrir** | El usuario marca y desmarca `Task`; las completadas se ven tachadas y en su bloque, con el orden definido. Incluye las fallas de completar y reabrir. | UJ-2 |
+| **S4 — Borrar** | El usuario borra una `Task` con confirmación de borrado permanente, o cancela. Incluye la falla de borrar. | UJ-3 |
 
 Cada story incluye sus tests automatizados de backend y frontend, uno o más por AC.
 
@@ -170,18 +167,26 @@ Cada story incluye sus tests automatizados de backend y frontend, uno o más por
 
 | Item | Story |
 |---|---|
-| REQ-01, REQ-02, REQ-04, REQ-05, REQ-06, REQ-07 | S1 |
-| REQ-08, REQ-09, REQ-10, REQ-11, REQ-12, REQ-13, REQ-14, REQ-15 | S1 |
-| REQ-22, REQ-25 | S1 |
-| REQ-03, REQ-16, REQ-17, REQ-18 | S2 |
-| REQ-19, REQ-20, REQ-21 | S3 |
-| REQ-23, REQ-24 | S1 (crear), S2 (completar, reabrir), S3 (borrar) |
-| REQ-26 (OKR-1) | S1, S2, S3 (cada story cubre sus propios AC) |
-| INV-1 | S1 |
-| INV-2 | S1; S2 y S3 lo mantienen |
+| REQ-04, REQ-05, REQ-22 | S1 |
+| REQ-01, REQ-02, REQ-06, REQ-07 | S2 |
+| REQ-08, REQ-09, REQ-10, REQ-11, REQ-12, REQ-13, REQ-14, REQ-15, REQ-25 | S2 |
+| REQ-03, REQ-16, REQ-17, REQ-18 | S3 |
+| REQ-19, REQ-20, REQ-21 | S4 |
+| REQ-23, REQ-24 | S2 (crear), S3 (completar, reabrir), S4 (borrar) |
+| REQ-26 (OKR-1) | S1, S2, S3, S4 (cada story cubre sus propios AC) |
+| INV-1 | S2 |
+| INV-2 | S2; S3 y S4 lo mantienen |
 | INV-3 | S1 |
 
 Sin items sin cubrir: 26 de 26 REQ, 1 de 1 medición OKR, 3 de 3 INV.
 
 ## Open questions
-<!-- open -->
+
+Para el architecture document:
+
+| Id | Pregunta | Dónde se resuelve | Cuándo se necesita | Bloquea |
+|---|---|---|---|---|
+| **OQ-1 — DDD en NestJS** | Cómo aplicar DDD simple en el backend NestJS (capas y módulos). | Architecture document | Antes de empezar S1 | S1 y, con ella, todos los REQ |
+| **OQ-2 — NestJS con MongoDB** | Cómo conectar NestJS con MongoDB. | Architecture document | Antes de empezar S1 | S1 y, con ella, todos los REQ |
+
+Para el diseño de la pantalla: ninguna por ahora.
