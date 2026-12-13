@@ -2,6 +2,8 @@
 
 Una web app de tareas para un solo usuario. El tablero tiene dos columnas, "Pendientes" y "Completadas", y permite capturar, completar, reabrir y borrar tareas. Es un proyecto hobby para aprender [BMad Method](https://github.com/bmad-code-org/BMAD-METHOD); todo corre en local.
 
+![img.png](img.png)
+
 ## Stack
 
 - Monorepo [Nx](https://nx.dev)
@@ -88,6 +90,36 @@ Los documentos de BMad viven en `_bmad-output/`:
 - [UX](_bmad-output/epic-todo-app/ux-quick-todo-app/ux-quick-todo-app.md), con [`EXPERIENCE.md`](_bmad-output/epic-todo-app/ux-quick-todo-app/EXPERIENCE.md) y [`DESIGN.md`](_bmad-output/epic-todo-app/ux-quick-todo-app/DESIGN.md)
 - [Arquitectura](_bmad-output/epic-todo-app/arch-epic-todo-app/arch-epic-todo-app.md)
 - [Stories](_bmad-output/epic-todo-app/tickets/) y [backlog](_bmad-output/backlog/)
+
+## Estadísticas del proyecto
+
+Foto al 2026-12-13.
+
+**Documentación en `_bmad-output/`, como libro**
+
+| Medida | Valor |
+| --- | --- |
+| Archivos | 22 (18 Markdown, 3 HTML, 1 TOML) |
+| Palabras en los 18 Markdown | 26.700 |
+| Páginas de un libro convencional | unas 90, a 300 palabras por página |
+
+Los mockups HTML y el `tickets.toml` no entran en la cuenta de páginas: son casi todo código.
+
+**Gasto en Claude Code**
+
+| Medida | Valor |
+| --- | --- |
+| Sesiones | 13, más 12 subagentes |
+| Período | 2026-12-12 a 2026-12-13 |
+| Modelo | `claude-fable-5-2` |
+| Requests al modelo | 497 |
+| Tokens de salida | 567.823 |
+| Tokens de entrada sin cache | 1.178 |
+| Tokens escritos al cache | 3.162.433 |
+| Tokens leídos del cache | 54.285.027 |
+| Total de tokens | 58.016.461 |
+
+Los tokens salen de los registros locales de Claude Code para este proyecto. Casi todo el total es contexto releído del cache en cada request, que se cobra a una fracción del precio de entrada. El costo en dinero no está calculado.
 
 ## Fuera de alcance
 
