@@ -1,0 +1,134 @@
+# Stories del epic TO-DO List Web App, en orden de construcción.
+# El corte viene del Chunky story slice map del PRD (S1 a S4).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Setup + lista vacía"
+description = "El monorepo (Nx, Angular, NestJS, MongoDB) corre en local y deja el workspace, el tablero y `GET /api/tasks` que usan las stories 2 a 4. El usuario abre la página y ve \"No hay tareas todavía\", con indicador de carga y con mensaje de error y reintento si la lista no carga."
+verify = "Con `npm start` y la database vacía, la página en `localhost:4200` muestra \"No hay tareas todavía\"; con el backend apagado muestra \"No se pudo cargar la lista.\" y \"Reintentar\" vuelve a cargar."
+covers = ["REQ-04", "REQ-05", "REQ-22", "REQ-26"]
+okrs = ["OKR-1"]
+invariants = ["INV-3"]
+context = [
+  "_bmad-output/epic-todo-app/prd-epic-todo-app/prd-epic-todo-app.md",
+  "_bmad-output/epic-todo-app/arch-epic-todo-app/arch-epic-todo-app.md",
+  "_bmad-output/epic-todo-app/ux-quick-todo-app/EXPERIENCE.md",
+  "_bmad-output/epic-todo-app/ux-quick-todo-app/DESIGN.md",
+  "_bmad-output/epic-todo-app/ux-quick-todo-app/mockups/tablero.html",
+]
+after = []
+hitl = false
+risk = "medium"
+references = [
+  "design — _bmad-output/epic-todo-app/ux-quick-todo-app/DESIGN.md",
+  "design — _bmad-output/epic-todo-app/ux-quick-todo-app/EXPERIENCE.md#layout",
+  "design — _bmad-output/epic-todo-app/ux-quick-todo-app/EXPERIENCE.md#component-patterns",
+  "design — _bmad-output/epic-todo-app/ux-quick-todo-app/EXPERIENCE.md#state-patterns",
+  "design — _bmad-output/epic-todo-app/ux-quick-todo-app/EXPERIENCE.md#microcopy",
+  "design — _bmad-output/epic-todo-app/ux-quick-todo-app/mockups/tablero.html",
+  "architecture — _bmad-output/epic-todo-app/arch-epic-todo-app/arch-epic-todo-app.md#story-seam-contracts",
+  "architecture — _bmad-output/epic-todo-app/arch-epic-todo-app/arch-epic-todo-app.md#data-schema-and-migrations",
+  "architecture — _bmad-output/epic-todo-app/arch-epic-todo-app/arch-epic-todo-app.md#component-and-state-flows",
+  "architecture — _bmad-output/epic-todo-app/arch-epic-todo-app/arch-epic-todo-app.md#invariants-and-decisions (AD-1, AD-3, AD-5 to AD-11)",
+  "architecture — _bmad-output/epic-todo-app/arch-epic-todo-app/arch-epic-todo-app.md#stack",
+]
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Capturar tareas y verlas en el tablero"
+description = "El usuario agrega `Task` con Enter sobre el tablero de la story 1 y las ve en la columna \"Pendientes\", con el orden y las validaciones del título; la lista sobrevive a la recarga. Incluye la falla de creación, y deja la task card y el action error banner que usan las stories 3 y 4."
+verify = "El usuario escribe \"Comprar leche\" y presiona Enter: aparece como primera tarjeta de \"Pendientes\", el campo queda vacío y con foco, y tras recargar la tarjeta sigue ahí."
+covers = ["REQ-01", "REQ-02", "REQ-06", "REQ-07", "REQ-08", "REQ-09", "REQ-10", "REQ-11", "REQ-12", "REQ-13", "REQ-14", "REQ-15", "REQ-23", "REQ-24", "REQ-25", "REQ-26"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2"]
+context = [
+  "_bmad-output/epic-todo-app/prd-epic-todo-app/prd-epic-todo-app.md",
+  "_bmad-output/epic-todo-app/arch-epic-todo-app/arch-epic-todo-app.md",
+  "_bmad-output/epic-todo-app/ux-quick-todo-app/EXPERIENCE.md",
+  "_bmad-output/epic-todo-app/ux-quick-todo-app/DESIGN.md",
+  "_bmad-output/epic-todo-app/ux-quick-todo-app/mockups/tablero.html",
+]
+after = [1]
+hitl = false
+risk = "low"
+references = [
+  "design — _bmad-output/epic-todo-app/ux-quick-todo-app/DESIGN.md",
+  "design — _bmad-output/epic-todo-app/ux-quick-todo-app/EXPERIENCE.md#component-patterns",
+  "design — _bmad-output/epic-todo-app/ux-quick-todo-app/EXPERIENCE.md#state-patterns",
+  "design — _bmad-output/epic-todo-app/ux-quick-todo-app/EXPERIENCE.md#microcopy",
+  "design — _bmad-output/epic-todo-app/ux-quick-todo-app/EXPERIENCE.md#layout",
+  "design — _bmad-output/epic-todo-app/ux-quick-todo-app/EXPERIENCE.md#interaction-primitives",
+  "design — _bmad-output/epic-todo-app/ux-quick-todo-app/EXPERIENCE.md#key-flows",
+  "design — _bmad-output/epic-todo-app/ux-quick-todo-app/mockups/tablero.html",
+  "architecture — _bmad-output/epic-todo-app/arch-epic-todo-app/arch-epic-todo-app.md#story-seam-contracts",
+  "architecture — _bmad-output/epic-todo-app/arch-epic-todo-app/arch-epic-todo-app.md#data-schema-and-migrations",
+  "architecture — _bmad-output/epic-todo-app/arch-epic-todo-app/arch-epic-todo-app.md#component-and-state-flows",
+  "architecture — _bmad-output/epic-todo-app/arch-epic-todo-app/arch-epic-todo-app.md#invariants-and-decisions (AD-1 to AD-8, AD-10)",
+]
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Completar y reabrir"
+description = "El usuario marca y desmarca el checkbox que esta story agrega a la task card; las completadas se ven tachadas en la columna \"Completadas\", a la derecha de \"Pendientes\", con el orden definido. Incluye las fallas de completar y reabrir, sobre el action error banner de la story 2."
+verify = "El usuario marca el checkbox de \"Comprar leche\": pasa tachada al inicio de \"Completadas\"; lo desmarca y vuelve a su lugar en \"Pendientes\"; tras recargar, cada `Task` conserva su columna y su posición."
+covers = ["REQ-03", "REQ-16", "REQ-17", "REQ-18", "REQ-23", "REQ-24", "REQ-26"]
+okrs = ["OKR-1"]
+invariants = ["INV-2"]
+context = [
+  "_bmad-output/epic-todo-app/prd-epic-todo-app/prd-epic-todo-app.md",
+  "_bmad-output/epic-todo-app/arch-epic-todo-app/arch-epic-todo-app.md",
+  "_bmad-output/epic-todo-app/ux-quick-todo-app/EXPERIENCE.md",
+  "_bmad-output/epic-todo-app/ux-quick-todo-app/DESIGN.md",
+  "_bmad-output/epic-todo-app/ux-quick-todo-app/mockups/tablero.html",
+]
+after = [2]
+hitl = false
+risk = "low"
+references = [
+  "design — _bmad-output/epic-todo-app/ux-quick-todo-app/DESIGN.md",
+  "design — _bmad-output/epic-todo-app/ux-quick-todo-app/EXPERIENCE.md#component-patterns",
+  "design — _bmad-output/epic-todo-app/ux-quick-todo-app/EXPERIENCE.md#state-patterns",
+  "design — _bmad-output/epic-todo-app/ux-quick-todo-app/EXPERIENCE.md#microcopy",
+  "design — _bmad-output/epic-todo-app/ux-quick-todo-app/EXPERIENCE.md#interaction-primitives",
+  "design — _bmad-output/epic-todo-app/ux-quick-todo-app/mockups/tablero.html",
+  "architecture — _bmad-output/epic-todo-app/arch-epic-todo-app/arch-epic-todo-app.md#story-seam-contracts",
+  "architecture — _bmad-output/epic-todo-app/arch-epic-todo-app/arch-epic-todo-app.md#component-and-state-flows",
+  "architecture — _bmad-output/epic-todo-app/arch-epic-todo-app/arch-epic-todo-app.md#invariants-and-decisions (AD-1, AD-3 to AD-8, AD-10)",
+]
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "Borrar"
+description = "El usuario borra una `Task` con confirmación de borrado permanente, o cancela, desde el delete button que esta story agrega a la task card de las stories 2 y 3. Incluye la falla de borrar."
+verify = "El usuario hace click en el delete button de \"Comprar leche\" y luego en \"Borrar\": la tarjeta desaparece y no vuelve tras recargar; con \"Cancelar\" la tarjeta queda como estaba."
+covers = ["REQ-19", "REQ-20", "REQ-21", "REQ-23", "REQ-24", "REQ-26"]
+okrs = ["OKR-1"]
+invariants = ["INV-2"]
+context = [
+  "_bmad-output/epic-todo-app/prd-epic-todo-app/prd-epic-todo-app.md",
+  "_bmad-output/epic-todo-app/arch-epic-todo-app/arch-epic-todo-app.md",
+  "_bmad-output/epic-todo-app/ux-quick-todo-app/EXPERIENCE.md",
+  "_bmad-output/epic-todo-app/ux-quick-todo-app/DESIGN.md",
+  "_bmad-output/epic-todo-app/ux-quick-todo-app/mockups/tablero.html",
+]
+after = [3]
+hitl = false
+risk = "low"
+references = [
+  "design — _bmad-output/epic-todo-app/ux-quick-todo-app/DESIGN.md",
+  "design — _bmad-output/epic-todo-app/ux-quick-todo-app/EXPERIENCE.md#component-patterns",
+  "design — _bmad-output/epic-todo-app/ux-quick-todo-app/EXPERIENCE.md#state-patterns",
+  "design — _bmad-output/epic-todo-app/ux-quick-todo-app/EXPERIENCE.md#microcopy",
+  "design — _bmad-output/epic-todo-app/ux-quick-todo-app/EXPERIENCE.md#interaction-primitives",
+  "design — _bmad-output/epic-todo-app/ux-quick-todo-app/mockups/tablero.html",
+  "architecture — _bmad-output/epic-todo-app/arch-epic-todo-app/arch-epic-todo-app.md#story-seam-contracts",
+  "architecture — _bmad-output/epic-todo-app/arch-epic-todo-app/arch-epic-todo-app.md#invariants-and-decisions (AD-1, AD-3 to AD-8, AD-10)",
+]
+refine = true
