@@ -3,14 +3,14 @@ title: 'Setup + lista vacía'
 type: feature
 ticket: '1'
 created: '2026-12-13'
-status: ready-for-dev
-baseline_revision: ''
+status: built
+baseline_revision: 'c1fde9d6080c05b2d62509f10476423464f623f2'
 route: full
 route_source: auto
 risk: medium
-review: ''
-review_source: ''
-lenses_ran: []
+review: quick
+review_source: pinned
+lenses_ran: [quick]
 review_loop_iteration: 0
 context:
   - _bmad-output/epic-todo-app/prd-epic-todo-app/prd-epic-todo-app.md
@@ -77,24 +77,24 @@ El repo no tiene código: solo `_bmad/`, `_bmad-output/`, `.claude/`, `.agents/`
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `package.json`, `nx.json`, `tsconfig.base.json`, `.gitignore` -- crear la raíz del workspace e instalar `nx`, `@nx/nest`, `@nx/angular`, `@nx/js` 24.1.1 -- base para los generators (AD-11).
-- [ ] `apps/backend`, `apps/backend-e2e`, `apps/ui`, `libs/task-contract` -- correr los tres generators de AD-11, en orden y con sus flags -- estructura fijada por AD-9 y AD-11.
-- [ ] `libs/task-contract/src/index.ts` -- exportar `TaskDto` y `CreateTaskDto` -- AD-3.
-- [ ] `apps/backend/src/tasks/domain/` -- clase `Task` (`id`, `title`, `createdAt`, `completedAt`, getter `completed`) e interface `TaskRepository` con `findAll()` -- AD-1; sin imports de NestJS ni Mongoose.
-- [ ] `apps/backend/src/tasks/application/tasks.service.ts` -- `TasksService.list()` -- AD-1.
-- [ ] `apps/backend/src/tasks/infrastructure/` -- `TasksController` (`GET /api/tasks`, arma el `TaskDto`), schema de Mongoose con `timestamps`, `MongooseTaskRepository`, `TasksModule` -- AD-6, AC-1.10.
-- [ ] `apps/backend/src/app/app.module.ts` -- `MongooseModule.forRoot` con `MONGODB_URI` y su default; importar `TasksModule`; borrar el controller y el service generados -- Data schema.
-- [ ] `apps/backend/src/main.ts` -- puerto default `3001` -- decisión del usuario.
-- [ ] `apps/backend/src/tasks/**/*.spec.ts` -- unit tests de `Task`, `TasksService` y `TasksController` con un `TaskRepository` falso en memoria -- AD-8, AD-10.
-- [ ] `apps/backend-e2e/` -- e2e test de AC-1.10 que vacía `tasks` antes de cada test; el backend se levanta en un puerto propio contra `todo_app_test` -- AD-8.
-- [ ] `apps/ui/src/styles.scss` -- tokens de `DESIGN.md` como CSS custom properties, estilos base y focus ring -- AD-7.
-- [ ] `apps/ui/src/app/task-api.ts`, `apps/ui/src/app/task-store.ts` -- `TaskApi.list()` y `TaskStore` con signals (`loading`, `ready`, `loadError`; lista; columnas; `load()` y `retry()`) -- AD-5.
-- [ ] `apps/ui/src/app/` -- `App` con el título y el tablero; components de columna, empty slot, skeleton card y panel de falla de carga; `provideHttpClient` en `app.config.ts` -- AC-1.1 a AC-1.9, AC-1.11.
-- [ ] `apps/ui/src/app/**/*.spec.ts` -- tests de `TaskStore` y de los components con `HttpTestingController`, un test o más por AC -- AC-1.12.
-- [ ] `apps/ui/proxy.conf.json` -- `/api` → `http://localhost:3001` -- AD-9, decisión del usuario.
-- [ ] `apps/backend/jest.config.cts`, `apps/ui/project.json` -- coverage con umbral sobre 90% en las cuatro métricas y las exclusiones de AD-10 -- AD-10.
-- [ ] `package.json` -- los diez scripts de AD-9, cada uno sobre un target de Nx -- AD-9.
-- [ ] `_bmad-output/epic-todo-app/arch-epic-todo-app/arch-epic-todo-app.md` -- actualizar la tabla Stack con las versiones instaladas, y `:3000` → `:3001` en Story seam contracts y en AD-9 -- regla del Stack, decisión del usuario.
+- [x] `package.json`, `nx.json`, `tsconfig.base.json`, `.gitignore` -- crear la raíz del workspace e instalar `nx`, `@nx/nest`, `@nx/angular`, `@nx/js` 24.1.1 -- base para los generators (AD-11).
+- [x] `apps/backend`, `apps/backend-e2e`, `apps/ui`, `libs/task-contract` -- correr los tres generators de AD-11, en orden y con sus flags -- estructura fijada por AD-9 y AD-11.
+- [x] `libs/task-contract/src/index.ts` -- exportar `TaskDto` y `CreateTaskDto` -- AD-3.
+- [x] `apps/backend/src/tasks/domain/` -- clase `Task` (`id`, `title`, `createdAt`, `completedAt`, getter `completed`) e interface `TaskRepository` con `findAll()` -- AD-1; sin imports de NestJS ni Mongoose.
+- [x] `apps/backend/src/tasks/application/tasks.service.ts` -- `TasksService.list()` -- AD-1.
+- [x] `apps/backend/src/tasks/infrastructure/` -- `TasksController` (`GET /api/tasks`, arma el `TaskDto`), schema de Mongoose con `timestamps`, `MongooseTaskRepository`, `TasksModule` -- AD-6, AC-1.10.
+- [x] `apps/backend/src/app/app.module.ts` -- `MongooseModule.forRoot` con `MONGODB_URI` y su default; importar `TasksModule`; borrar el controller y el service generados -- Data schema.
+- [x] `apps/backend/src/main.ts` -- puerto default `3001` -- decisión del usuario.
+- [x] `apps/backend/src/tasks/**/*.spec.ts` -- unit tests de `Task`, `TasksService` y `TasksController` con un `TaskRepository` falso en memoria -- AD-8, AD-10.
+- [x] `apps/backend-e2e/` -- e2e test de AC-1.10 que vacía `tasks` antes de cada test; el backend se levanta en un puerto propio contra `todo_app_test` -- AD-8.
+- [x] `apps/ui/src/styles.scss` -- tokens de `DESIGN.md` como CSS custom properties, estilos base y focus ring -- AD-7.
+- [x] `apps/ui/src/app/task-api.ts`, `apps/ui/src/app/task-store.ts` -- `TaskApi.list()` y `TaskStore` con signals (`loading`, `ready`, `loadError`; lista; columnas; `load()` y `retry()`) -- AD-5.
+- [x] `apps/ui/src/app/` -- `App` con el título y el tablero; components de columna, empty slot, skeleton card y panel de falla de carga; `provideHttpClient` en `app.config.ts` -- AC-1.1 a AC-1.9, AC-1.11.
+- [x] `apps/ui/src/app/**/*.spec.ts` -- tests de `TaskStore` y de los components con `HttpTestingController`, un test o más por AC -- AC-1.12.
+- [x] `apps/ui/proxy.conf.json` -- `/api` → `http://localhost:3001` -- AD-9, decisión del usuario.
+- [x] `apps/backend/jest.config.cts`, `apps/ui/project.json` -- coverage con umbral sobre 90% en las cuatro métricas y las exclusiones de AD-10 -- AD-10.
+- [x] `package.json` -- los diez scripts de AD-9, cada uno sobre un target de Nx -- AD-9.
+- [x] `_bmad-output/epic-todo-app/arch-epic-todo-app/arch-epic-todo-app.md` -- actualizar la tabla Stack con las versiones instaladas, y `:3000` → `:3001` en Story seam contracts y en AD-9 -- regla del Stack, decisión del usuario.
 
 **Acceptance Criteria:**
 - AC-1.12 (REQ-26, OKR-1): The test suite shall contain one or more automated tests for each of AC-1.1 to AC-1.11, with the AC id in each test name.
@@ -106,9 +106,35 @@ El repo no tiene código: solo `_bmad/`, `_bmad-output/`, `.claude/`, `.agents/`
 
 ## Implementation Notes
 
+- **`TasksService` sin decorators de NestJS:** `application/` importa solo `domain/` (AD-1), así que `TasksService` es una clase plana. `TasksModule` la registra con un factory provider que recibe el token `TASK_REPOSITORY` (definido en `domain/task.repository.ts`).
+- **`mongodbUri()`:** el default de `MONGODB_URI` vive en `apps/backend/src/app/mongodb-uri.ts` para poder testearlo sin MongoDB.
+- **Limpieza de `todo_app_test` en los e2e:** dentro del sandbox de Jest el driver `mongodb` 7.9.1 no conecta ("Missing required sub-document 'driver' in the client metadata document"). El test vacía y carga `tasks` con `apps/backend-e2e/src/support/tasks-collection.cjs`, que corre en un proceso de Node aparte y tiene fija la URI de `todo_app_test`.
+- **Setup y teardown de los e2e:** el `global-setup.ts` generado no compila con `strict` (`globalThis.__TEARDOWN_MESSAGE__`); se reescribieron los tres archivos de `src/support/` sin ese global y con default `3100`.
+- **`npm run test:backend:e2e`:** fija `PORT=3100` y `MONGODB_URI=mongodb://localhost:27017/todo_app_test` en el script y corre `nx e2e backend-e2e`. Correr `nx e2e backend-e2e` a mano, sin esas variables, levanta el backend en `:3001` contra `todo_app` y los tests fallan esperando `:3100`.
+- **Coverage de `ui`:** se instaló `@vitest/coverage-v8` 4.1.12. El umbral y las exclusiones están en las opciones del target `test` de `apps/ui/project.json`.
+- **Columnas con `Task`:** el `TaskStore` ya ordena las dos columnas, pero el tablero no dibuja task cards (story 2). Con pendientes cargadas, "Pendientes" muestra solo el contador.
+- **Collection `tasks` vacía en `todo_app`:** el schema lleva `autoCreate: false`, así Mongoose crea la collection con el primer insert, como dice el documento de arquitectura. Antes de ese cambio, `npm start` la creó vacía durante la verificación; quedó así.
+- **Verificación (2026-12-13):** `npm test` (11 tests de `backend`, 25 de `ui`), `npm run test:coverage` (100% en las cuatro métricas de los dos proyectos; con un solo spec los dos fallan por umbral), `npm run test:backend:e2e` (2 tests), `npx nx run-many -t lint` y `npm start` con los dos `curl` en `200` `[]`. Los unit tests de `backend` se corrieron también con `MONGODB_URI` apuntando a un puerto cerrado; MongoDB no se detuvo porque no lo inició este build. La verificación manual en el browser no se hizo.
+
 ## Plan Change Log
 
 ## Review Triage Log
+
+**Pasada 1 (2026-12-13, lente `quick`)** — high 0 · medium 0 · low 7 · false 2 · maybe-false 0. Sin intent_gap ni bad_plan; nada diferido.
+
+| # | Hallazgo | Veredicto | Ruta | Evidencia |
+|---|---|---|---|---|
+| 1 | `mongodb-uri.spec.ts`: los tests no llevan id de AC | false | rechazado | Cubren el criterio "Data schema" del plan, que no tiene id de AC; el nombre lleva esa etiqueta. |
+| 2 | `app.spec.ts`: la aserción "no lee el body" estaba en el test de error de red, sin body `boom` | low | patch | Aserción movida al test de AC-1.5 con status 500, que sí envía `boom`. |
+| 3 | `app.module.spec.ts`: el nombre del test promete más de lo que chequea | low | patch | Renombrado a "importa TasksModule y no declara providers propios". |
+| 4 | El aislamiento de los e2e (`PORT`, `MONGODB_URI`) vive solo en el script de npm | low | rechazado | AD-9 fija `npm run test:backend:e2e` como única entrada. Correr `nx e2e backend-e2e` a mano falla esperando `:3100` y no escribe en `todo_app`. Las opciones del target no pasan variables a `backend:serve`; el arreglo suma complejidad. |
+| 5 | `InMemoryTaskRepository` contaba como código de producción en el coverage | low | patch | Excluido `src/**/testing/**` de `collectCoverageFrom` y de `tsconfig.app.json`; el coverage sigue en 100%. |
+| 6 | `styles.scss` no declara los valores de components de stories posteriores | low | rechazado | Colores, tipografía, radios y espaciado están completos. Declarar ahora valores sin uso es especulativo; queda una nota para la story 2. |
+| 7 | Mongoose creaba `tasks` al arrancar; la arquitectura dice "con el primer insert" | low | patch | `autoCreate: false` en el schema; los e2e pasan. |
+| 8 | Un document sin `createdAt` haría fallar `GET /api/tasks` con `500` | false | rechazado | Ningún camino de la app escribe un document sin `createdAt` (`timestamps`); es un estado que el programa no alcanza. |
+| 9 | `package.json` mezclaba `^24.1.1` y `24.1.1` en los paquetes de Nx | low | patch | Los cuatro fijados en `24.1.1`; `package-lock.json` en sync (`npm ci --dry-run`). |
+
+Verificación tras los patches: `npm test` (11 + 25), `npm run test:coverage` (100% en los dos proyectos), `npm run test:backend:e2e` (2), lint sin errores. Verificación manual en el navegador hecha antes de los patches: estado sin tareas, falla de carga y "Reintentar".
 
 ## Design Notes
 

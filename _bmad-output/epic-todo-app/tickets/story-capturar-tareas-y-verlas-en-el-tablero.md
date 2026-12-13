@@ -104,3 +104,4 @@ Verify: El usuario escribe "Comprar leche" y presiona Enter: aparece como primer
 - Decision: 2026-12-13 — Un `POST /api/tasks` sin `title` responde `400` (decisión del usuario; el documento de arquitectura define solo el largo).
 - Decision: 2026-12-13 — El `title` llega siempre como texto. Un `title` de solo dígitos, por ejemplo "5", es un `title` válido y crea la `Task` (decisión del usuario).
 - Decision: 2026-12-13 — Nombres accesibles de los controles sin texto (decisión del usuario; `EXPERIENCE.md` no los lista): "Cerrar" para la "×" del banner; "Completar: {title}" y "Reabrir: {title}" para el checkbox (story 3); "Borrar tarea" para el delete button (story 4).
+- Story 1 declaró en apps/ui/src/styles.scss solo los tokens de components que usa. Los de task-card, title-field y error-banner de DESIGN.md se declaran en ese mismo archivo, no en cada component. El backend escucha en :3001 (no :3000).

@@ -1,0 +1,83 @@
+// Tokens de DESIGN.md. Se declaran una sola vez, acá (AD-7).
+:root {
+  // colors
+  --color-board: #1f4b43;
+  --color-column: #efede6;
+  --color-card: #ffffff;
+  --color-ink: #1c2422;
+  --color-muted: #5e6865;
+  --color-on-board: #ffffff;
+  --color-accent: #b8480f;
+  --color-danger: #c2362b;
+  --color-on-danger: #ffffff;
+  --color-line: #dad6cb;
+
+  // typography
+  --font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --page-title-size: 22px;
+  --page-title-weight: 700;
+  --page-title-line-height: 1.2;
+  --page-title-letter-spacing: -0.01em;
+  --column-title-size: 14px;
+  --column-title-weight: 700;
+  --column-title-line-height: 1.4;
+  --body-size: 15px;
+  --body-weight: 400;
+  --body-line-height: 1.4;
+  --button-size: 15px;
+  --button-weight: 600;
+  --button-line-height: 1.4;
+  --caption-size: 12px;
+  --caption-weight: 400;
+  --caption-line-height: 1.4;
+
+  // rounded
+  --rounded-sm: 8px;
+  --rounded-md: 10px;
+  --rounded-lg: 14px;
+  --rounded-full: 9999px;
+
+  // spacing
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-10: 40px;
+  --board-max-width: 760px;
+
+  // components
+  --button-padding: 5px 12px;
+  --skeleton-card-height: 40px;
+  --empty-slot-border: 1.5px dashed var(--color-line);
+  --focus-ring: 2px solid var(--color-accent);
+  --focus-ring-offset: 2px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--color-board);
+  color: var(--color-ink);
+  font-family: var(--font-family);
+  font-size: var(--body-size);
+  font-weight: var(--body-weight);
+  line-height: var(--body-line-height);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}

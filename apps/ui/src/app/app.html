@@ -1,0 +1,32 @@
+<main class="page">
+  <h1 class="page-title">Tareas</h1>
+
+  @if (store.status() === 'loadError') {
+  <app-load-error-panel (retry)="store.retry()" />
+  } @else { @let loading = store.status() === 'loading';
+  <div class="board">
+    <app-column
+      name="Pendientes"
+      [count]="loading ? null : store.pending().length"
+    >
+      @if (loading) {
+      <app-skeleton-card />
+      <app-skeleton-card />
+      } @else if (store.tasks().length === 0) {
+      <app-empty-slot text="No hay tareas todavía" />
+      }
+    </app-column>
+
+    <app-column
+      name="Completadas"
+      [count]="loading ? null : store.completed().length"
+    >
+      @if (loading) {
+      <app-skeleton-card />
+      } @else if (store.completed().length === 0) {
+      <app-empty-slot text="Lo que completes aparece acá" />
+      }
+    </app-column>
+  </div>
+  }
+</main>

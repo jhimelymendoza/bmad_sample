@@ -1,0 +1,22 @@
+:host {
+  display: block;
+  height: var(--skeleton-card-height);
+  border-radius: var(--rounded-md);
+  background: var(--color-line);
+  animation: skeleton-pulse 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes skeleton-pulse {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host {
+    animation: none;
+  }
+}

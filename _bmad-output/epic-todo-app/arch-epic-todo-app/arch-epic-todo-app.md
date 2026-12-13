@@ -92,7 +92,7 @@ interface CreateTaskDto {
 - Un `:id` con formato inválido devuelve `404`.
 - El frontend trata como falla toda respuesta que no es `2xx` y todo error de red (REQ-22, REQ-23). El frontend no lee el body del error.
 - El `404` cubre el caso de dos pestañas del PRD: una acción sobre una `Task` ya borrada es una falla de acción.
-- En desarrollo, el dev server de Angular (`:4200`) redirige `/api` al backend (`:3000`) con un proxy. El backend no habilita CORS.
+- En desarrollo, el dev server de Angular (`:4200`) redirige `/api` al backend (`:3001`) con un proxy. El backend no habilita CORS.
 
 No se emite `contract.yaml`: ningún otro epic ni cliente externo consume esta API.
 
@@ -232,7 +232,7 @@ Flujo de completar una `Task`, con éxito y con falla (REQ-16, REQ-23, REQ-24).
 
 | Script | Qué hace |
 |---|---|
-| `npm run start:backend` | Levanta solo `backend` en `:3000`. |
+| `npm run start:backend` | Levanta solo `backend` en `:3001`. |
 | `npm run start:ui` | Levanta solo `ui` en `:4200`. |
 | `npm start` | Levanta `backend` y `ui` juntos. |
 | `npm run test:backend` | Corre los unit tests de `backend`, sin coverage. |
@@ -299,17 +299,20 @@ Versiones verificadas el 2026-12-13 contra el registry de npm y la máquina loca
 |---|---|
 | Node.js | 24.15.0 |
 | npm | 11.12.1 |
-| `nx`, `@nx/angular`, `@nx/nest` | 24.1.1 |
-| Angular | 22.3.3 |
+| `nx`, `@nx/angular`, `@nx/nest`, `@nx/js` | 24.1.1 |
+| Angular | 22.2.7 (`~22.2.0`) |
 | NestJS | 12.6.3 |
 | `@nestjs/mongoose` | 12.0.2 |
 | Mongoose | 9.13.4 |
 | TypeScript | 6.0.3 |
+| Jest | 30.5.2 |
+| Vitest, `@vitest/coverage-v8` | 4.1.12 |
 | MongoDB server | 5.0 (Docker) |
 
-- **TypeScript:** Angular 22.3.3 exige `>=6.0 <6.1`. La última versión en npm (7.0.2) no es compatible.
+- **Angular:** el generator `@nx/angular:application` 24.1.1 fija `~22.2.0`; S1 instaló 22.2.7 (`@angular/build` 22.2.8) en lugar de 22.3.3.
+- **TypeScript:** Angular 22.2 exige `>=6.0 <6.1`. La última versión en npm (7.0.2) no es compatible.
 - **Compatibilidad verificada:** `@nx/angular` 24.1.1 acepta Angular 20 a 22. `@nestjs/mongoose` 12.0.2 acepta NestJS 12 y Mongoose 9. Mongoose 9.13.4 usa el driver `mongodb` 7.9.x.
-- **Test runners:** `backend` y su proyecto de e2e tests usan Jest 30.5, que instala `@nx/nest`. `ui` usa Vitest con el executor `@angular/build:unit-test` (`vitest-angular`).
+- **Test runners:** `backend` y su proyecto de e2e tests usan Jest 30.5.2, que instala `@nx/nest`. `ui` usa Vitest 4.1.12 con el executor `@angular/build:unit-test` (`vitest-angular`).
 - **Regla para S1:** si un generator de Nx propone una versión distinta a la de esta tabla, S1 usa la del generator y actualiza la tabla.
 
 ## Spine impact and deferred
