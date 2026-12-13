@@ -3,7 +3,7 @@ title: 'Completar y reabrir'
 type: feature
 ticket: '3'
 created: '2026-12-13'
-status: built
+status: done
 baseline_revision: '4995c3e96685c412e7fd041deeb882c57077df27'
 route: full
 route_source: auto

@@ -3,7 +3,7 @@ title: 'Setup + lista vacía'
 type: feature
 ticket: '1'
 created: '2026-12-13'
-status: built
+status: done
 baseline_revision: 'c1fde9d6080c05b2d62509f10476423464f623f2'
 route: full
 route_source: auto

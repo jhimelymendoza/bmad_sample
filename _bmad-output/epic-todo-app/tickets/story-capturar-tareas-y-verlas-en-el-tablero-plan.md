@@ -3,7 +3,7 @@ title: 'Capturar tareas y verlas en el tablero'
 type: feature
 ticket: '2'
 created: '2026-12-13'
-status: built
+status: done
 baseline_revision: 'd442a394f47490d200208fe5427e13277f02b0df'
 route: full
 route_source: auto
